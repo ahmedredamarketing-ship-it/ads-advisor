@@ -3,10 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ads Advisor v2 — Firebase Sync</title>
+  <title>Ads Advisor</title>
+  <meta name="claude:search" content="A media buying advisory dashboard for an ads agency, covering Meta, TikTok, Snapchat and Google Ads campaigns per client. People review a morning triage queue, monthly targets and pacing, per-platform campaign actions to scale or cut, and mark each action done or rejected for the team. Dark data dashboard with tabs, KPI cards and campaign tables, similar to an ads manager report.">
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
     :root {
       --background: #0b0f17;
@@ -83,7 +82,7 @@
               <h1 class="text-base sm:text-lg font-semibold leading-tight">Ads Advisor</h1>
               <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">v2 Mock Demo</span>
             </div>
-            <p class="text-xs text-[var(--muted-foreground)]">Simulated Windsor.ai Data • Read-Only Media Buying Intelligence</p>
+            <p class="text-xs text-[var(--muted-foreground)]"><span id="dataSourceText">Loading…</span></p>
           </div>
         </div>
 
@@ -95,13 +94,15 @@
           </select>
 
           <select id="periodSelect" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
             <option value="7d" selected>Last 7 Days</option>
             <option value="mtd">Month to Date (MTD)</option>
             <option value="14d">Last 14 Days</option>
             <option value="30d">Last 30 Days</option>
           </select>
 
-          <button id="refreshLiveBtn" onclick="forceRefreshLive()" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] hover:bg-[var(--secondary)] font-medium">🔄 Sync Windsor</button>
+          <button id="refreshLiveBtn" onclick="forceRefreshLive()" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] hover:bg-[var(--secondary)] font-medium">🔄 Refresh</button>
 
           <button id="copySummaryBtn" onclick="copySummary()" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">📋 Copy Summary</button>
 
@@ -109,7 +110,7 @@
 
           <button id="fbBadge" onclick="switchTab('targets')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--warning)] hover:bg-[var(--secondary)] cursor-pointer">
             <span id="fbDot" class="w-2 h-2 rounded-full bg-[var(--warning)]"></span>
-            <span id="fbStatusText">Local Mode (Setup Firebase)</span>
+            <span id="fbStatusText">Connecting team sync…</span>
           </button>
         </div>
       </div>
@@ -132,67 +133,54 @@
   </div>
 
   <script>
-    const PERIOD_MULT = { mtd: 1, "7d": 0.35, "14d": 0.68, "30d": 1.35 };
+    const PERIOD_MULT = { today: 0.05, yesterday: 0.05, mtd: 1, "7d": 0.35, "14d": 0.68, "30d": 1.35 };
     const STORAGE_KEY = "ads_advisor_v2_todo_state";
     const TARGETS_KEY = "ads_advisor_v2_targets";
-    const FB_CONFIG_KEY = "ads_advisor_v2_fb_config";
+    const LIVE_KEY = "ads_advisor_v3_live";
 
-    // Optional: Paste your Firebase Web App config here for permanent team-wide sync,
-    // or paste it directly in the "Targets & Settings" tab in the UI.
-    const DEFAULT_FIREBASE_CONFIG = {
-      apiKey: "",
-      authDomain: "",
-      projectId: "",
-      storageBucket: "",
-      messagingSenderId: "",
-      appId: ""
-    };
-
+    // Team sync uses the artifact's shared database (replaces Firebase).
     let db = null;
     let fbConnected = false;
 
-    function initFirebase() {
-      const savedCfg = loadJSON(FB_CONFIG_KEY, null);
-      const cfg = (savedCfg && savedCfg.apiKey && savedCfg.projectId) ? savedCfg : DEFAULT_FIREBASE_CONFIG;
-      if (!cfg || !cfg.apiKey || !cfg.projectId || typeof firebase === "undefined") {
-        updateFbBadge(false);
-        return;
-      }
+    function applyTodos(snap) {
+      const next = { ...state.todoState };
+      snap.docs.forEach(doc => { const d = doc.data(); if (d && d.status) next[doc.id] = d.status; });
+      state.todoState = next; saveJSON(STORAGE_KEY, next); render();
+    }
+    function applyTargets(snap) {
+      const next = { ...state.customTargets };
+      snap.docs.forEach(doc => { const d = doc.data(); if (d) next[doc.id] = { sales: Number(d.sales), roas: Number(d.roas) }; });
+      state.customTargets = next; saveJSON(TARGETS_KEY, next); render();
+    }
+    // Last successful Windsor pull per period, shared so teammates without the connector still see real numbers.
+    function applyShared(snap) {
+      snap.docs.forEach(doc => {
+        const d = doc.data();
+        if (!d || !d.json) return;
+        const mine = state.live[doc.id];
+        if (mine && mine.fetchedAt >= d.fetchedAt) return;
+        try { state.live[doc.id] = { fetchedAt: d.fetchedAt, rows: JSON.parse(d.json), shared: true }; } catch {}
+      });
+      saveJSON(LIVE_KEY, state.live);
+      state.liveCache = {}; state.triageLive = null;
+      render();
+    }
+
+    async function initFirebase() {
+      updateFbBadge(false);
+      const timer = setTimeout(() => updateFbBadge(false), 10000);
       try {
-        if (!firebase.apps.length) firebase.initializeApp(cfg);
-        db = firebase.firestore();
-        fbConnected = true;
-        updateFbBadge(true, cfg.projectId);
-
-        // Real-time listener for To-Do statuses
-        db.collection("ads_advisor_todos").onSnapshot(snap => {
-          const next = { ...state.todoState };
-          snap.forEach(doc => {
-            const d = doc.data();
-            if (d && d.status) next[doc.id] = d.status;
-          });
-          state.todoState = next;
-          saveJSON(STORAGE_KEY, next);
-          render();
-        }, err => {
-          console.warn("Firestore todos listener error:", err);
-        });
-
-        // Real-time listener for Client Targets
-        db.collection("ads_advisor_targets").onSnapshot(snap => {
-          const next = { ...state.customTargets };
-          snap.forEach(doc => {
-            const d = doc.data();
-            if (d) next[doc.id] = { sales: Number(d.sales), roas: Number(d.roas) };
-          });
-          state.customTargets = next;
-          saveJSON(TARGETS_KEY, next);
-          render();
-        }, err => {
-          console.warn("Firestore targets listener error:", err);
-        });
+        const cdb = await claude.use("db");
+        clearTimeout(timer);
+        if (!cdb) { updateFbBadge(false); return; }
+        db = cdb; fbConnected = true; updateFbBadge(true);
+        const onErr = err => console.warn("Team sync error:", err);
+        db.collection("todos").onSnapshot(applyTodos, onErr);
+        db.collection("targets").onSnapshot(applyTargets, onErr);
+        db.collection("live").onSnapshot(applyShared, onErr);
       } catch (e) {
-        console.warn("Firebase init failed:", e);
+        clearTimeout(timer);
+        console.warn("Team sync unavailable:", e);
         updateFbBadge(false);
       }
     }
@@ -205,11 +193,11 @@
       if (connected) {
         badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--success)] hover:bg-[var(--secondary)] cursor-pointer";
         dot.className = "w-2 h-2 rounded-full bg-[var(--success)]";
-        txt.textContent = "Firebase Live (" + projectId + ")";
+        txt.textContent = "Team sync on";
       } else {
         badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--warning)] hover:bg-[var(--secondary)] cursor-pointer";
         dot.className = "w-2 h-2 rounded-full bg-[var(--warning)]";
-        txt.textContent = "Local Mode (Setup Firebase)";
+        txt.textContent = "Local mode (this browser only)";
       }
     }
 
@@ -258,6 +246,218 @@
       deem:    { name: "ديم", targetSales: 50000, targetRoas: 3.00, spend: 12450, sales: 41085, purchases: 248, bias: "meta" },
       jazwers: { name: "جازويرس", targetSales: 35000, targetRoas: 3.10, spend: 7900, sales: 26860, purchases: 152, bias: "tiktok" }
     };
+
+    // Clients and their ad accounts in Windsor.ai (same list as server.py).
+    const CLIENTS = {
+      "reem": {
+      "name": "ريم",
+      "targetSales": 40000,
+      "targetRoas": 3.2,
+      "accounts": {
+      "meta": "1820287615340567",
+      "tiktok": "7314351282767085570",
+      "snap": "2dfd7525-7642-4fc8-9b40-aefb91c1ecdb"
+      }
+      },
+      "deem": {
+      "name": "ديم",
+      "targetSales": 50000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "492822316768752",
+      "snap": "93fd4a26-bce6-48f2-9e73-532add5eda2f"
+      }
+      },
+      "jazwers": {
+      "name": "جازويرس",
+      "targetSales": 35000,
+      "targetRoas": 3.1,
+      "accounts": {
+      "meta": "1293964648935666",
+      "snap": "42fa3230-bb0a-4a20-8137-e9a2612c3c30"
+      }
+      },
+      "awj_line": {
+      "name": "Awj Line",
+      "targetSales": 45000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "2745277889188241",
+      "tiktok": "7519186368547897351"
+      }
+      },
+      "lum_wear": {
+      "name": "Lum Wear",
+      "targetSales": 30000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "2680670175698529",
+      "tiktok": "7715744132592975873",
+      "snap": "e8156f5c-1d1f-4940-8d10-4ddf27461e80"
+      }
+      },
+      "unix": {
+      "name": "Unix",
+      "targetSales": 30000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "4118577825027300",
+      "snap": "ad77778a-3a7d-429e-b570-6f70b8ca883c"
+      }
+      },
+      "lines_clinic": {
+      "name": "Lines Clinic",
+      "targetSales": 30000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "tiktok": "7595220130818916360",
+      "snap": "ec82b1bd-67f6-4774-8dbd-5dc45ab0ea47"
+      }
+      },
+      "designed_noura": {
+      "name": "Designed by Noura",
+      "targetSales": 25000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "910590621694836",
+      "tiktok": "7556606729451110417",
+      "snap": "8d861fd5-214a-4c94-be35-d7635b5802ea"
+      }
+      },
+      "double_r": {
+      "name": "Double R",
+      "targetSales": 20000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "1244986920851227",
+      "snap": "401cd35b-643c-4565-801c-70392fed9fc1"
+      }
+      },
+      "marbah": {
+      "name": "Marbah",
+      "targetSales": 35000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "2173211650279733"
+      }
+      },
+      "bright_ad": {
+      "name": "Bright Ad",
+      "targetSales": 35000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "285571853332620"
+      }
+      },
+      "chic_abaya": {
+      "name": "Chic Abaya",
+      "targetSales": 30000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "596497219569400"
+      }
+      },
+      "akn_line": {
+      "name": "Akn Line",
+      "targetSales": 20000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "1419212806720130"
+      }
+      },
+      "areeb_abaya": {
+      "name": "Areeb Abaya",
+      "targetSales": 20000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "914886774703161"
+      }
+      },
+      "hanay": {
+      "name": "Hanay",
+      "targetSales": 15000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "1606274829991363"
+      }
+      },
+      "majesty": {
+      "name": "Majesty",
+      "targetSales": 15000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "1589832882776713"
+      }
+      },
+      "amnah_alharbi": {
+      "name": "Amnah Alharbi",
+      "targetSales": 15000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "1800008304635444"
+      }
+      },
+      "ode_to": {
+      "name": "Ode TO",
+      "targetSales": 15000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "2554691658303117"
+      }
+      },
+      "smt": {
+      "name": "Smt",
+      "targetSales": 15000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "1162715586163288"
+      }
+      },
+      "designasail": {
+      "name": "Designasail",
+      "targetSales": 20000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "meta": "1681053783303884",
+      "tiktok": "7630128029708353553"
+      }
+      },
+      "dorya": {
+      "name": "Dorya",
+      "targetSales": 15000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "tiktok": "7713519793520967701"
+      }
+      },
+      "daily_chic": {
+      "name": "Daily Chic",
+      "targetSales": 15000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "snap": "20d9d27b-641c-42f2-a213-4a0c5fe42949"
+      }
+      },
+      "alif_line": {
+      "name": "Alif Line",
+      "targetSales": 15000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "snap": "3dc687ff-6a10-426f-9b52-3fe4a8e97cd9"
+      }
+      },
+      "libas": {
+      "name": "Libas",
+      "targetSales": 15000,
+      "targetRoas": 3.0,
+      "accounts": {
+      "snap": "fa230537-216b-496d-a367-2f0fe6bbdbc0"
+      }
+      }
+      };
+    Object.keys(CLIENTS).forEach(k => {
+      if (!CLIENT_PROFILES[k]) CLIENT_PROFILES[k] = { name: CLIENTS[k].name, targetSales: CLIENTS[k].targetSales, targetRoas: CLIENTS[k].targetRoas, spend: 0, sales: 0, purchases: 0, noSample: true };
+    });
 
     function buildClientData(clientKey, periodKey, customTargets) {
       const base = CLIENT_PROFILES[clientKey] || CLIENT_PROFILES.reem;
@@ -436,46 +636,258 @@
       triageLive: null,
       loadingLive: false,
       todoState: loadJSON(STORAGE_KEY, {}),
+      live: loadJSON(LIVE_KEY, {}),
+      windsor: { mcp: undefined, status: {}, errors: {}, pending: {} },
       customTargets: loadJSON(TARGETS_KEY, {})
     };
 
+    // Imported data is shared between teammates: escape every text value before it reaches the HTML.
+    function cleanData(v, key) {
+      if (Array.isArray(v)) return v.map(x => cleanData(x, key));
+      if (v && typeof v === "object") { const o = {}; Object.keys(v).forEach(k => o[k] = cleanData(v[k], k)); return o; }
+      if (typeof v === "string") {
+        if (/url/i.test(key)) return /^https:\/\//.test(v) ? esc(v) : "#";
+        return esc(v);
+      }
+      return v;
+    }
+
+    const WINDSOR = "Windsor.ai";
+    const PERIOD_PRESET = { mtd: "this_month", "7d": "last_7d", "14d": "last_14d", "30d": "last_30d" };
+    // Local calendar date (never toISOString, which is UTC).
+    function localDay(offset = 0) {
+      const d = new Date(); d.setDate(d.getDate() + offset);
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+    function periodRange(period) {
+      if (period === "today") { const t = localDay(0); return { date_from: t, date_to: t }; }
+      if (period === "yesterday") { const y = localDay(-1); return { date_from: y, date_to: y }; }
+      return { date_preset: PERIOD_PRESET[period] || "last_7d" };
+    }
+    // Storage key: day-based periods carry their date so yesterday's pull never shows as today.
+    function lk(period) {
+      if (period === "today") return "today_" + localDay(0);
+      if (period === "yesterday") return "yesterday_" + localDay(-1);
+      return period;
+    }
+    const PLATS = {
+      meta:   { connector: "facebook", name: "Meta", fields: ["account_id", "campaign", "campaign_id", "account_currency", "spend", "actions_purchase", "action_values_purchase", "impressions", "link_clicks"], name_f: "campaign", p: "actions_purchase", v: "action_values_purchase", cur: "account_currency", clk: "link_clicks" },
+      tiktok: { connector: "tiktok", name: "TikTok", fields: ["account_id", "campaign_name", "campaign_id", "currency", "spend", "complete_payment", "total_complete_payment_rate", "impressions", "clicks"], name_f: "campaign_name", p: "complete_payment", v: "total_complete_payment_rate", cur: "currency", clk: "clicks" },
+      snap:   { connector: "snapchat", name: "Snapchat", fields: ["account_id", "campaign", "campaign_id", "currency", "spend", "conversion_purchases", "conversion_purchases_value", "impressions", "swipes"], name_f: "campaign", p: "conversion_purchases", v: "conversion_purchases_value", cur: "currency", clk: "swipes" }
+    };
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const n0 = v => { const x = Number(v); return isFinite(x) ? x : 0; };
+    const fmt0 = x => Math.round(x).toLocaleString("en-US");
+
+    function windsorMsg(e) {
+      const c = e && e.code;
+      if (c === "server_not_connected" || c === "selection_required") return "Windsor.ai isn't connected for you — add it in claude.ai Settings → Connectors, then press Refresh.";
+      if (c === "needs_reauth") return "Your Windsor.ai sign-in expired — reconnect it in claude.ai Settings → Connectors.";
+      if (c === "not_in_manifest" || c === "approval_required" || c === "consent_required") return "Windsor.ai isn't allowed for this page yet. Press “Load from Windsor.ai” and allow it.";
+      if (c === "blocked_by_policy") return "Windsor.ai data reading is unavailable for your account.";
+      if (c === "response_too_large") return "Windsor.ai returned too much data for one request.";
+      if (c === "tool_error") return "Windsor.ai reported an error: " + ((e && e.message) || "unknown");
+      if (c === "not_granted" || c === "capability_disabled" || c === "capability_removed" || c === "held_export") return (e && e.message) || "Live Windsor.ai data can't load in this view.";
+      return "Windsor.ai didn't answer (" + (c || "error") + "). Try Refresh in a moment.";
+    }
+
+    async function getMcp() {
+      if (state.windsor.mcp !== undefined) return state.windsor.mcp;
+      try { state.windsor.mcp = (window.claude && await claude.use("mcp")) || null; } catch { state.windsor.mcp = null; }
+      return state.windsor.mcp;
+    }
+
+    async function pullPlatform(mcp, platId, range, force) {
+      const P = PLATS[platId];
+      const accounts = [...new Set(Object.values(CLIENTS).map(c => c.accounts[platId]).filter(Boolean))];
+      const input = { connector: P.connector, accounts, fields: P.fields, ...range, reasoning: "media buying advisory dashboard campaign totals" };
+      let refresh = !!force;
+      for (let i = 0; i < 12; i++) {
+        const res = await mcp.callTool(WINDSOR, "get_data", input, { cache: { staleTime: 30 * 60e3, gcTime: 7 * 864e5, refresh } });
+        let pl = res && res.payload;
+        if (typeof pl === "string") { try { pl = JSON.parse(pl); } catch {} }
+        if (pl && pl.result && !pl.data) pl = pl.result;
+        if (Array.isArray(pl)) return pl;
+        if (pl && Array.isArray(pl.data)) return pl.data;
+        if (pl && pl.status === "pending") { refresh = true; await sleep(3000); continue; }
+        if (pl && pl.note) throw { code: "response_too_large", message: String(pl.note) };
+        throw { code: "tool_error", message: "Unexpected answer from Windsor.ai" };
+      }
+      throw { code: "server_unavailable", message: "Windsor.ai is still preparing the report." };
+    }
+
+    async function fetchWindsor(period, force = false) {
+      if (state.windsor.pending[lk(period)]) return state.windsor.pending[lk(period)];
+      const job = (async () => {
+        const mcp = await getMcp();
+        if (!mcp) { state.windsor.status[lk(period)] = "unavailable"; return; }
+        state.windsor.status[lk(period)] = "loading"; render();
+        const range = periodRange(period);
+        const rows = {}, errors = {};
+        await Promise.all(Object.keys(PLATS).map(async pid => {
+          try { rows[pid] = await pullPlatform(mcp, pid, range, force); }
+          catch (e) {
+            if (e && e.retryable) {
+              await sleep((e.retryAfterMs || 1500) + Math.random() * 1000);
+              try { rows[pid] = await pullPlatform(mcp, pid, range, force); return; } catch (e2) { e = e2; }
+            }
+            errors[pid] = { code: (e && e.code) || "upstream_error", message: (e && e.message) || "" };
+          }
+        }));
+        state.windsor.errors[lk(period)] = errors;
+        if (Object.keys(rows).length) {
+          const prev = state.live[lk(period)];
+          // keep last good rows for a platform that failed this time
+          if (prev && prev.rows) Object.keys(PLATS).forEach(pid => { if (!rows[pid] && prev.rows[pid]) rows[pid] = prev.rows[pid]; });
+          const fetchedAt = new Date().toISOString();
+          state.live[lk(period)] = { fetchedAt, rows };
+          saveJSON(LIVE_KEY, state.live);
+          if (fbConnected && db) db.doc("live/" + lk(period)).set({ fetchedAt, json: JSON.stringify(rows) }).catch(err => console.warn("Shared save failed:", err));
+          state.windsor.status[lk(period)] = Object.keys(errors).length ? "partial" : "ok";
+        } else {
+          state.windsor.status[lk(period)] = "error";
+        }
+        state.liveCache = {}; state.triageLive = null;
+      })().finally(() => { delete state.windsor.pending[lk(period)]; render(); });
+      state.windsor.pending[lk(period)] = job;
+      return job;
+    }
+
+    function buildDeepLinkLive(platId, accountId, entityId) {
+      if (platId === "meta") return `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${encodeURIComponent(accountId)}&selected_campaign_ids=${encodeURIComponent(entityId)}`;
+      if (platId === "tiktok") return `https://ads.tiktok.com/i18n/perf?aadvid=${encodeURIComponent(accountId)}`;
+      if (platId === "snap") return `https://ads.snapchat.com/manage/${encodeURIComponent(accountId)}`;
+      return "#";
+    }
+
+    // Port of server.py get_platform_data / build_live_client.
+    function buildPlatform(ck, pid, accountId, rowsAll, tRoas) {
+      const P = PLATS[pid];
+      const rows = (rowsAll || []).filter(r => String(r.account_id) === String(accountId));
+      let ts = 0, tsl = 0, tp = 0, currency = "SAR";
+      const camps = {};
+      rows.forEach(r => {
+        const sp = n0(r.spend), pr = n0(r[P.p]), sl = n0(r[P.v]);
+        if (r[P.cur]) currency = r[P.cur];
+        const cid = String(r.campaign_id || r[P.name_f] || "unknown");
+        const c = camps[cid] || (camps[cid] = { id: cid, name: r[P.name_f] || cid, spend: 0, sales: 0, purchases: 0, impressions: 0, clicks: 0 });
+        c.spend += sp; c.sales += sl; c.purchases += pr; c.impressions += n0(r.impressions); c.clicks += n0(r[P.clk]);
+        ts += sp; tsl += sl; tp += pr;
+      });
+      const roas = ts > 0 ? tsl / ts : 0, cpa = tp > 0 ? ts / tp : 0;
+      const tone = roas >= tRoas ? "success" : (roas >= tRoas * 0.85 ? "warning" : "error");
+      const status = ts <= 0 ? "No Spend" : (tone === "success" ? "Scale +15%" : (tone === "warning" ? "Cut Weakest -20%" : "Needs Fix"));
+      const days = { today: 1, yesterday: 1, "7d": 7, "14d": 14, "30d": 30, mtd: Math.max(1, new Date().getDate() - 1) }[state.period] || 7;
+      const campList = Object.values(camps).filter(c => c.spend > 0).sort((a, b) => b.spend - a.spend).map(c => {
+        const cRoas = c.sales / c.spend, cCpa = c.purchases > 0 ? c.spend / c.purchases : 0;
+        const spS = ts > 0 ? (c.spend / ts * 100).toFixed(1) + "%" : "0%";
+        const slS = tsl > 0 ? (c.sales / tsl * 100).toFixed(1) + "%" : "0%";
+        let act, ctone, cat, badge;
+        if (cRoas >= tRoas * 1.1) [act, ctone, cat, badge] = ["Scale +15%", "success", "scale", "↑ SCALE +15%"];
+        else if (cRoas < tRoas * 0.85) [act, ctone, cat, badge] = ["Cut -20%", "error", "cut", "↓ CUT BUDGET -20%"];
+        else [act, ctone, cat, badge] = ["Keep / Monitor", "warning", "scale", "👁 MONITOR"];
+        const daily = c.spend / days, target = daily * (cat === "scale" ? 1.15 : 0.8);
+        const url = buildDeepLinkLive(pid, accountId, c.id);
+        return {
+          id: c.id, name: c.name, platform: P.name, platId: pid, accountId,
+          spend: Math.round(c.spend * 100) / 100, sales: Math.round(c.sales * 100) / 100, purchases: Math.round(c.purchases),
+          spendShare: spS, salesShare: slS, roas: Math.round(cRoas * 100) / 100, cpa: cCpa.toFixed(1), action: act,
+          scaling: { prev: Math.round(c.spend * 90) / 100, now: Math.round(c.spend * 100) / 100, extraSales: Math.round(c.sales * 10) / 100, mroas: cRoas.toFixed(2), verdict: cRoas >= tRoas ? "✓ WORKING" : "✕ BELOW TARGET", tone: ctone },
+          drilldown: [{
+            id: `${ck}_${pid}_${c.id}_c`, level: "Campaign", category: cat, tone: ctone, badge, entity: c.name,
+            spendShare: spS, salesShare: slS, urlLabel: `Open Campaign in ${P.name} (Acct ${accountId}) ↗`, url,
+            stats: [`Spend: ${fmt0(c.spend)} ${currency}`, `Sales: ${fmt0(c.sales)} ${currency}`, `ROAS: ${cRoas.toFixed(2)}x vs ${tRoas.toFixed(2)}x Target`, `Purchases: ${Math.round(c.purchases)}`],
+            happened: `Campaign delivered ${cRoas.toFixed(2)}x ROAS on ${fmt0(c.spend)} ${currency} spend (${spS} of ${P.name} spend).`,
+            action: cat === "scale" && ctone === "success" ? `Increase daily budget by 15% (~${fmt0(daily)} → ~${fmt0(target)} ${currency}/day).`
+              : cat === "cut" ? `Lower daily budget by 20% (~${fmt0(daily)} → ~${fmt0(target)} ${currency}/day).`
+              : `Hold current budget (~${fmt0(daily)} ${currency}/day) and monitor 48h.`,
+            note: `Share of ${P.name}: ${spS} spend / ${slS} sales.`, state: "open"
+          }]
+        };
+      });
+      return {
+        id: pid, name: P.name, currency, spend: Math.round(ts * 100) / 100, sales: Math.round(tsl * 100) / 100, roas: Math.round(roas * 100) / 100,
+        purchases: Math.round(tp), cpa: cpa.toFixed(1), status, tone: ts > 0 ? tone : "warning", urlBase: buildDeepLinkLive(pid, accountId, ""), campaigns: campList
+      };
+    }
+
+    function buildLiveClient(ck, period) {
+      const entry = state.live[lk(period)];
+      const cfg = CLIENTS[ck];
+      if (!entry || !entry.rows || !cfg) return null;
+      const tSales = cfg.targetSales, tRoas = cfg.targetRoas;
+      const platforms = [], byPlat = {};
+      let ts = 0, tsl = 0, tp = 0, currency = "SAR";
+      ["meta", "tiktok", "snap", "google"].forEach(pid => {
+        const aid = cfg.accounts[pid];
+        const pname = { meta: "Meta", tiktok: "TikTok", snap: "Snapchat", google: "Google Ads" }[pid];
+        if (!aid || !PLATS[pid] || !entry.rows[pid]) {
+          platforms.push({ id: pid, name: pname, currency, spend: 0, sales: 0, roas: 0, purchases: 0, cpa: "0.0", status: aid && PLATS[pid] ? "No Data" : "Not Connected", tone: "warning", urlBase: "#" });
+          byPlat[pid] = [];
+          return;
+        }
+        const pd = buildPlatform(ck, pid, aid, entry.rows[pid], tRoas);
+        currency = pd.currency; ts += pd.spend; tsl += pd.sales; tp += pd.purchases;
+        byPlat[pid] = pd.campaigns;
+        const { campaigns, ...rest } = pd;
+        platforms.push(rest);
+      });
+      const roas = ts > 0 ? tsl / ts : 0, cpa = tp > 0 ? ts / tp : 0;
+      const pace = tSales > 0 ? Math.min(100, Math.round(tsl / tSales * 100)) : 0;
+      const alerts = platforms.filter(p => p.spend > 0).map(p => p.roas < tRoas ? {
+        tone: "error", badge: "↓ BELOW TARGET ROAS",
+        target: { platform: p.name, entity: cfg.name, urgency: "Act Now", urlLabel: `Open ${p.name} ↗`, url: p.urlBase },
+        stats: [`Spend: ${fmt0(p.spend)} ${currency}`, `ROAS: ${p.roas.toFixed(2)}x vs ${tRoas.toFixed(2)}x Target`],
+        happened: `${p.name} delivered ${p.roas.toFixed(2)}x ROAS against ${tRoas.toFixed(2)}x target.`,
+        action: `Review weakest ${p.name} campaigns and lower budget by 20%.`, note: "Live data from Windsor.ai."
+      } : {
+        tone: "success", badge: "↑ ABOVE TARGET",
+        target: { platform: p.name, entity: cfg.name, urgency: "Opportunity", urlLabel: `Open ${p.name} ↗`, url: p.urlBase },
+        stats: [`Spend: ${fmt0(p.spend)} ${currency}`, `ROAS: ${p.roas.toFixed(2)}x vs ${tRoas.toFixed(2)}x Target`],
+        happened: `${p.name} is outperforming the ${tRoas.toFixed(2)}x target.`,
+        action: `Scale top ${p.name} winning campaigns by +15%.`, note: "Live data from Windsor.ai."
+      });
+      return cleanData({
+        key: ck, name: cfg.name, currency, live: true, targetSales: tSales, targetRoas: tRoas,
+        kpis: { spend: fmt0(ts), sales: fmt0(tsl), roas: roas.toFixed(2) + "x", purchases: fmt0(tp), cpa: cpa.toFixed(1), pace: pace + "%" },
+        deltas: { spend: "Windsor.ai", sales: "Windsor.ai", roas: `${roas >= tRoas ? "+" : ""}${(roas - tRoas).toFixed(2)}x vs target`, purchases: "Windsor.ai", cpa: "Windsor.ai", pace: pace >= 75 ? "On Track" : "Needs Push" },
+        platforms, campaignsByPlat: byPlat, alerts
+      }, "");
+    }
+
     async function loadLiveClient(clientKey, periodKey, force = false) {
+      if (force || (!state.live[lk(periodKey)] && state.windsor.status[lk(periodKey)] === undefined)) fetchWindsor(periodKey, force);
       const ck = clientKey + "_" + periodKey;
       if (!force && state.liveCache[ck]) return state.liveCache[ck];
-      try {
-        state.loadingLive = true;
-        const res = await fetch(`/api/client?client=${encodeURIComponent(clientKey)}&period=${encodeURIComponent(periodKey)}&refresh=${force ? 1 : 0}`);
-        if (!res.ok) throw new Error("API error");
-        const data = await res.json();
-        state.liveCache[ck] = data;
-        state.loadingLive = false;
-        return data;
-      } catch (e) {
-        state.loadingLive = false;
-        return null;
-      }
+      const data = buildLiveClient(clientKey, periodKey);
+      if (data) state.liveCache[ck] = data;
+      return data;
     }
 
     async function loadLiveTriage(periodKey, force = false) {
       if (!force && state.triageLive && state.triageLive.period === periodKey) return state.triageLive.items;
-      try {
-        const res = await fetch(`/api/triage?period=${encodeURIComponent(periodKey)}&refresh=${force ? 1 : 0}`);
-        if (!res.ok) throw new Error("Triage API error");
-        const data = await res.json();
-        state.triageLive = { period: periodKey, items: data.items || [] };
-        return state.triageLive.items;
-      } catch (e) {
-        return null;
-      }
+      if (!state.live[lk(periodKey)]) return null;
+      const items = [];
+      Object.keys(CLIENTS).forEach(ck => {
+        const cd = buildLiveClient(ck, periodKey);
+        if (!cd) return;
+        cd.platforms.forEach(p => {
+          (cd.campaignsByPlat[p.id] || []).slice(0, 2).forEach(cmp => {
+            (cmp.drilldown || []).forEach(r => items.push({ ...r, clientKey: ck, clientName: cd.name, platId: p.id, platName: p.name, campName: cmp.name }));
+          });
+        });
+      });
+      state.triageLive = { period: periodKey, items };
+      return items;
     }
 
     async function forceRefreshLive() {
       const btn = document.getElementById("refreshLiveBtn");
-      if (btn) btn.textContent = "⏳ Syncing...";
+      if (btn) btn.textContent = "⏳ Refreshing...";
       state.liveCache = {};
       state.triageLive = null;
-      await render(true);
-      if (btn) btn.textContent = "🔄 Sync Windsor";
+      await fetchWindsor(state.period, true);
+      if (btn) btn.textContent = "🔄 Refresh";
     }
 
     function badgeClass(tone) {
@@ -719,12 +1131,14 @@
         return r.category === state.actionFilter;
       });
 
+      const r0 = rows[0] || {}, r1 = rows[1] || r0;
+      const cn = i => (camps[i] || camps[0]).name;
       const historySeed = [
-        { id: `${d.key}_${p.id}_h1`, day: "today", time: "Today 11:20", where: `${p.name} — ${camps[0].name}`, action: rows[0].action, status: state.todoState[rows[0].id] || "open", verified: "Awaiting tomorrow's sync" },
-        { id: `${d.key}_${p.id}_h2`, day: "today", time: "Today 11:20", where: `${p.name} — ${rows[1].entity}`, action: rows[1].action, status: state.todoState[rows[1].id] || "open", verified: "Awaiting tomorrow's sync" },
-        { id: `${d.key}_${p.id}_h3`, day: "yesterday", time: "Yesterday 16:45", where: `${p.name} — ${camps[1].name}`, action: "Increase daily budget by +15%", status: state.todoState[`${d.key}_${p.id}_h3`] || "done", verified: "✓ Confirmed in Ad Account (+17.9% spend)" },
+        { id: `${d.key}_${p.id}_h1`, day: "today", time: "Today 11:20", where: `${p.name} — ${cn(0)}`, action: r0.action, status: state.todoState[r0.id] || "open", verified: "Awaiting tomorrow's sync" },
+        { id: `${d.key}_${p.id}_h2`, day: "today", time: "Today 11:20", where: `${p.name} — ${r1.entity}`, action: r1.action, status: state.todoState[r1.id] || "open", verified: "Awaiting tomorrow's sync" },
+        { id: `${d.key}_${p.id}_h3`, day: "yesterday", time: "Yesterday 16:45", where: `${p.name} — ${cn(1)}`, action: "Increase daily budget by +15%", status: state.todoState[`${d.key}_${p.id}_h3`] || "done", verified: "✓ Confirmed in Ad Account (+17.9% spend)" },
         { id: `${d.key}_${p.id}_h4`, day: "yesterday", time: "Yesterday 14:10", where: `${p.name} — Hook_Video_01`, action: "Re-upload creative with new 3-sec hook", status: state.todoState[`${d.key}_${p.id}_h4`] || "rejected", verified: "Ignored by buyer (7d cooldown)" },
-        { id: `${d.key}_${p.id}_h5`, day: "7d", time: "3 days ago", where: `${p.name} — ${camps[2].name}`, action: "Trim weakest ad set by 20%", status: state.todoState[`${d.key}_${p.id}_h5`] || "done", verified: "✓ Confirmed in Ad Account (-16.7% spend)" },
+        { id: `${d.key}_${p.id}_h5`, day: "7d", time: "3 days ago", where: `${p.name} — ${cn(2)}`, action: "Trim weakest ad set by 20%", status: state.todoState[`${d.key}_${p.id}_h5`] || "done", verified: "✓ Confirmed in Ad Account (-16.7% spend)" },
         { id: `${d.key}_${p.id}_h6`, day: "7d", time: "5 days ago", where: `${p.name} — Lookalike_1%`, action: "Pause ad set (0 purchases in 7d)", status: state.todoState[`${d.key}_${p.id}_h6`] || "done", verified: "⚠ Marked Done, still spending (re-surfaced)" }
       ];
 
@@ -1158,14 +1572,40 @@
       `;
     }
 
+    function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+    function windsorPanel() {
+      const per = state.period, entry = state.live[lk(per)], st = state.windsor.status[lk(per)], errs = state.windsor.errors[lk(per)] || {};
+      const when = entry ? new Date(entry.fetchedAt).toLocaleString() : "";
+      const head = st === "loading" ? "Loading from Windsor.ai…"
+        : entry ? `Windsor.ai data for ${per === "today" ? "today (so far)" : per === "yesterday" ? "yesterday" : per.toUpperCase()} • updated ${when}${entry.shared ? " (shared by a teammate)" : ""}`
+        : st === "unavailable" ? "Live Windsor.ai data can't load in this view — showing sample numbers."
+        : "No Windsor.ai data yet for this period — showing sample numbers.";
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Windsor.ai data</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">${esc(head)}</p>
+          </div>
+          <button onclick="forceRefreshLive()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">Load from Windsor.ai</button>
+        </div>
+        <ul class="text-xs divide-y divide-[var(--card-border)]">
+          ${Object.keys(PLATS).map(pid => {
+            const e = errs[pid], has = entry && entry.rows && entry.rows[pid];
+            const txt = e ? windsorMsg(e) : has ? `${entry.rows[pid].length} campaign rows` : (st === "loading" ? "Loading…" : "Not loaded");
+            const tone = e ? "error" : has ? "success" : "warning";
+            return `<li class="py-2 flex flex-wrap justify-between gap-2"><b>${PLATS[pid].name}</b><span class="text-[var(--${tone})]">${esc(txt)}</span></li>`;
+          }).join("")}
+        </ul>
+        <p class="text-xs text-[var(--muted-foreground)]">Numbers are read with your own Windsor.ai connection in Claude. The latest pull is shared with the team so teammates without Windsor.ai see it too. Google Ads isn't connected in Windsor.ai yet.</p>`;
+    }
+
     function renderTargets() {
-      const savedCfg = loadJSON(FB_CONFIG_KEY, null);
-      const cfgText = savedCfg ? JSON.stringify(savedCfg, null, 2) : JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
       return `
         <div class="space-y-4">
           <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-4">
             <div>
-              <h2 class="text-base font-semibold">Client Targets &amp; Settings (${fbConnected ? 'Synced with Firebase' : 'Local Mode'})</h2>
+              <h2 class="text-base font-semibold">Client Targets &amp; Settings (${fbConnected ? 'Shared with team' : 'Local mode'})</h2>
               <p class="text-xs text-[var(--muted-foreground)]">Edit any client's monthly Target Sales (SAR) or Target ROAS and switch back to Overview to see live pacing update.</p>
             </div>
             <div class="overflow-x-auto">
@@ -1186,10 +1626,10 @@
                     const curRoas = (state.customTargets[k] && state.customTargets[k].roas) || base.targetRoas;
                     return `
                       <tr class="border-b border-[var(--card-border)] last:border-0">
-                        <td class="py-2.5 pr-3 font-semibold">${base.name}</td>
+                        <td class="py-2.5 pr-3 font-semibold">${esc(base.name)}</td>
                         <td class="py-2.5 px-3"><input id="ts_${k}" type="number" value="${curSales}" class="w-28 px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)]" /></td>
                         <td class="py-2.5 px-3"><input id="tr_${k}" type="number" step="0.1" value="${curRoas}" class="w-20 px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)]" /></td>
-                        <td class="py-2.5 px-3 text-[var(--muted-foreground)]">Meta, TikTok, Snap, Google</td>
+                        <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${CLIENTS[k] ? Object.keys(CLIENTS[k].accounts).map(x => ({ meta: "Meta", tiktok: "TikTok", snap: "Snapchat" }[x] || x)).join(", ") : "Sample"}</td>
                         <td class="py-2.5 pl-3"><button onclick="saveTarget('${k}')" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Save</button></td>
                       </tr>
                     `;
@@ -1200,19 +1640,7 @@
           </section>
 
           <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-base font-semibold">Firebase Firestore Database Setup</h2>
-                <p class="text-xs text-[var(--muted-foreground)]">Paste your Firebase Web App config JSON below to sync To-Dos (Pending/Done/Reject) and Targets across the whole team in real time.</p>
-              </div>
-              <span class="px-2.5 py-1 rounded text-xs font-semibold ${fbConnected ? badgeClass('success') : badgeClass('warning')}">${fbConnected ? 'Connected ✓' : 'Not Connected'}</span>
-            </div>
-            <textarea id="fbConfigInput" rows="7" class="w-full p-2.5 rounded-md bg-[var(--background)] border border-[var(--card-border)] font-mono text-xs">${cfgText}</textarea>
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              <button onclick="saveFirebaseConfig()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Save &amp; Connect Firebase</button>
-              <button onclick="clearFirebaseConfig()" class="px-3 py-1.5 rounded border border-[var(--card-border)] hover:bg-[var(--secondary)]">Disconnect / Use Local Mode</button>
-              <span id="fbSaveMsg" class="text-[var(--muted-foreground)]"></span>
-            </div>
+            ${windsorPanel()}
           </section>
         </div>
       `;
@@ -1234,7 +1662,7 @@
       switchTab(pid);
     }
     function copySummary() {
-      const d = buildClientData(state.client, state.period, state.customTargets);
+      const d = buildLiveClient(state.client, state.period) || buildClientData(state.client, state.period, state.customTargets);
       const lines = [
         `📊 *${d.name} — Ads Summary (${state.period.toUpperCase()})*`,
         `• Sales: ${d.kpis.sales} / ${d.targetSales.toLocaleString()} SAR (${d.kpis.pace})`,
@@ -1257,10 +1685,10 @@
       state.todoState[id] = newState;
       saveJSON(STORAGE_KEY, state.todoState);
       if (fbConnected && db) {
-        db.collection("ads_advisor_todos").doc(id).set({
+        db.doc("todos/" + id).set({
           status: newState,
           updatedAt: new Date().toISOString()
-        }, { merge: true }).catch(err => console.warn("Firestore todo write error:", err));
+        }).catch(err => console.warn("Team sync todo write error:", err));
       }
       render();
     }
@@ -1270,43 +1698,24 @@
       state.customTargets[k] = { sales: Number(s), roas: Number(r) };
       saveJSON(TARGETS_KEY, state.customTargets);
       if (fbConnected && db) {
-        db.collection("ads_advisor_targets").doc(k).set({
+        db.doc("targets/" + k).set({
           sales: Number(s),
           roas: Number(r),
           updatedAt: new Date().toISOString()
-        }, { merge: true }).catch(err => console.warn("Firestore target write error:", err));
+        }).catch(err => console.warn("Team sync target write error:", err));
       }
-      render();
-    }
-
-    function saveFirebaseConfig() {
-      const raw = document.getElementById("fbConfigInput").value;
-      const msg = document.getElementById("fbSaveMsg");
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed.apiKey || !parsed.projectId) {
-          msg.textContent = "Please enter valid apiKey and projectId.";
-          return;
-        }
-        saveJSON(FB_CONFIG_KEY, parsed);
-        initFirebase();
-        render();
-      } catch (e) {
-        msg.textContent = "Invalid JSON format.";
-      }
-    }
-
-    function clearFirebaseConfig() {
-      localStorage.removeItem(FB_CONFIG_KEY);
-      fbConnected = false;
-      db = null;
-      updateFbBadge(false);
       render();
     }
 
     async function render(force = false) {
       const el = document.getElementById("appContent");
       const live = await loadLiveClient(state.client, state.period, force);
+      updateSourceText();
+      if (!live && CLIENT_PROFILES[state.client].noSample && state.tab !== "triage" && state.tab !== "targets") {
+        const st = state.windsor.status[lk(state.period)];
+        el.innerHTML = `<section class="p-6 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">${st === "loading" ? '<p class="text-sm">Loading this client from Windsor.ai…</p>' : windsorPanel()}</section>`;
+        return;
+      }
       let d = live || buildClientData(state.client, state.period, state.customTargets);
 
       // Apply custom targets override if saved in UI/Firebase
@@ -1333,38 +1742,34 @@
 
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
     document.getElementById("clientSelect").addEventListener("change", (e) => { state.client = e.target.value; state.selectedCampaign = ""; render(); });
-    document.getElementById("periodSelect").addEventListener("change", (e) => { state.period = e.target.value; render(); });
+    document.getElementById("periodSelect").addEventListener("change", (e) => { state.period = e.target.value; state.liveCache = {}; state.triageLive = null; render(); });
     document.getElementById("themeBtn").addEventListener("click", () => document.body.classList.toggle("light"));
 
-    async function loadClientsList() {
-      try {
-        const res = await fetch("/api/clients");
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!data.clients || !data.clients.length) return;
-        const sel = document.getElementById("clientSelect");
-        sel.innerHTML = "";
-        data.clients.forEach(c => {
-          CLIENT_PROFILES[c.key] = {
-            name: c.name,
-            targetSales: c.targetSales,
-            targetRoas: c.targetRoas,
-            spend: 0,
-            sales: 0,
-            purchases: 0,
-            platforms: c.platforms
-          };
-          const opt = document.createElement("option");
-          opt.value = c.key;
-          opt.textContent = "Client: " + c.name;
-          sel.appendChild(opt);
-        });
-        sel.value = state.client;
-      } catch (e) {}
+    function syncClientSelect() {
+      const sel = document.getElementById("clientSelect");
+      sel.innerHTML = "";
+      Object.keys(CLIENT_PROFILES).forEach(k => {
+        const opt = document.createElement("option");
+        opt.value = k;
+        opt.textContent = "Client: " + CLIENT_PROFILES[k].name;
+        sel.appendChild(opt);
+      });
+      if (!CLIENT_PROFILES[state.client]) state.client = Object.keys(CLIENT_PROFILES)[0];
+      sel.value = state.client;
     }
 
+    function updateSourceText() {
+      const src = document.getElementById("dataSourceText");
+      if (!src) return;
+      const per = state.period, e = state.live[lk(per)], st = state.windsor.status[lk(per)];
+      src.textContent = st === "loading" ? "Loading live data from Windsor.ai…"
+        : e ? `Live Windsor.ai data • updated ${new Date(e.fetchedAt).toLocaleString()}`
+        : "Sample data • Windsor.ai not loaded (see Targets & Settings)";
+    }
+
+    syncClientSelect();
+    render();
     initFirebase();
-    loadClientsList().then(() => render());
   </script>
 </body>
 </html>
