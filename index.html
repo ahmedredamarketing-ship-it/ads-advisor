@@ -3,77 +3,65 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ads Advisor v2 — Firebase Sync</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Ads Advisor</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <style>
     :root {
-      --background: #0b0f17;
-      --card: #131926;
-      --card-border: #232d42;
-      --foreground: #f1f5f9;
-      --muted-foreground: #94a3b8;
-      --primary: #3b82f6;
-      --primary-foreground: #ffffff;
-      --secondary: #1e293b;
-      --secondary-foreground: #e2e8f0;
-      --success: #22c55e;
-      --warning: #eab308;
-      --error: #ef4444;
-      --link: #60a5fa;
-      --chart-1: #3b82f6;
-      --chart-2: #eab308;
+      --background: #0b0f17; --card: #131926; --card-border: #232d42; --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8; --primary: #3b82f6; --primary-foreground: #ffffff; --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0; --success: #22c55e; --warning: #eab308; --error: #ef4444; --link: #60a5fa;
+      --chart-1: #3b82f6; --chart-2: #eab308;
     }
     body.light {
-      --background: #f8fafc;
-      --card: #ffffff;
-      --card-border: #e2e8f0;
-      --foreground: #0f172a;
-      --muted-foreground: #64748b;
-      --primary: #2563eb;
-      --primary-foreground: #ffffff;
-      --secondary: #f1f5f9;
-      --secondary-foreground: #1e293b;
-      --success: #16a34a;
-      --warning: #ca8a04;
-      --error: #dc2626;
-      --link: #2563eb;
+      --background: #f8fafc; --card: #ffffff; --card-border: #e2e8f0; --foreground: #0f172a; --muted-foreground: #64748b;
+      --primary: #2563eb; --primary-foreground: #ffffff; --secondary: #f1f5f9; --secondary-foreground: #1e293b;
+      --success: #16a34a; --warning: #ca8a04; --error: #dc2626; --link: #2563eb;
     }
-    .tab-btn[aria-selected="true"] {
-      background: var(--primary);
-      color: var(--primary-foreground);
-    }
-    .share-hover {
-      position: relative;
-      display: inline-block;
-    }
+    .tab-btn[aria-selected="true"] { background: var(--primary); color: var(--primary-foreground); }
+    .share-hover { position: relative; display: inline-block; }
     .share-hover .share-tip {
-      display: none;
-      position: absolute;
-      z-index: 40;
-      left: 0;
-      top: 100%;
-      margin-top: 4px;
-      min-width: 220px;
-      padding: 8px 10px;
-      border-radius: 6px;
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-      font-size: 12px;
-      line-height: 1.45;
-      white-space: nowrap;
+      display: none; position: absolute; z-index: 40; left: 0; top: 100%; margin-top: 4px; min-width: 220px; padding: 8px 10px;
+      border-radius: 6px; background: var(--card); border: 1px solid var(--card-border); box-shadow: 0 8px 20px rgba(0,0,0,.35);
+      font-size: 12px; line-height: 1.45; white-space: nowrap;
     }
-    .share-hover:hover .share-tip {
-      display: block;
-    }
+    .share-hover:hover .share-tip { display: block; }
+    .spinner { width: 18px; height: 18px; border: 2px solid var(--card-border); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0 min-h-screen">
-  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-4">
 
-    <!-- Header & Controls -->
+  <!-- Login -->
+  <div id="authScreen" class="hidden min-h-screen flex items-center justify-center p-4">
+    <form id="authForm" class="w-full max-w-sm p-6 rounded-xl bg-[var(--card)] border border-[var(--card-border)] space-y-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold">A</div>
+        <div>
+          <h1 class="text-lg font-semibold leading-tight">Ads Advisor</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Team sign in</p>
+        </div>
+      </div>
+      <label class="block space-y-1 text-sm">
+        <span class="text-[var(--muted-foreground)]">Email</span>
+        <input id="authEmail" type="email" required autocomplete="email" class="w-full px-3 py-2 rounded-md bg-[var(--background)] border border-[var(--card-border)]" />
+      </label>
+      <label class="block space-y-1 text-sm">
+        <span class="text-[var(--muted-foreground)]">Password</span>
+        <input id="authPassword" type="password" required minlength="8" autocomplete="current-password" class="w-full px-3 py-2 rounded-md bg-[var(--background)] border border-[var(--card-border)]" />
+      </label>
+      <div class="flex gap-2">
+        <button type="submit" data-mode="signin" class="flex-1 px-3 py-2 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Sign in</button>
+        <button type="submit" data-mode="signup" class="flex-1 px-3 py-2 rounded-md border border-[var(--card-border)] hover:bg-[var(--secondary)]">Create account</button>
+      </div>
+      <p id="authMsg" class="text-xs text-[var(--muted-foreground)] min-h-[1rem]"></p>
+      <p class="text-[11px] text-[var(--muted-foreground)]">Only emails on the team list can see data. First time? Use “Create account”, confirm the email, then sign in.</p>
+    </form>
+  </div>
+
+  <!-- App -->
+  <div id="appShell" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-4">
     <header class="flex flex-col gap-3 pb-3 border-b border-[var(--card-border)]">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
@@ -81,1290 +69,636 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-base sm:text-lg font-semibold leading-tight">Ads Advisor</h1>
-              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">v2 Mock Demo</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)] font-medium">Live</span>
             </div>
-            <p class="text-xs text-[var(--muted-foreground)]">Simulated Windsor.ai Data • Read-Only Media Buying Intelligence</p>
+            <p id="freshness" class="text-xs text-[var(--muted-foreground)]">Windsor.ai data • cached up to 1 hour</p>
           </div>
         </div>
-
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <select id="clientSelect" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)] font-medium">
-            <option value="reem">Client: ريم</option>
-            <option value="deem">Client: ديم</option>
-            <option value="jazwers">Client: جازويرس</option>
-          </select>
-
+          <select id="clientSelect" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)] font-medium"></select>
           <select id="periodSelect" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">
             <option value="7d" selected>Last 7 Days</option>
             <option value="mtd">Month to Date (MTD)</option>
             <option value="14d">Last 14 Days</option>
             <option value="30d">Last 30 Days</option>
           </select>
-
-          <button id="refreshLiveBtn" onclick="forceRefreshLive()" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] hover:bg-[var(--secondary)] font-medium">🔄 Sync Windsor</button>
-
-          <button id="copySummaryBtn" onclick="copySummary()" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">📋 Copy Summary</button>
-
+          <button id="refreshLiveBtn" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] hover:bg-[var(--secondary)] font-medium">🔄 Sync Windsor</button>
+          <button id="copySummaryBtn" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">📋 Copy Summary</button>
           <button id="themeBtn" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] hover:bg-[var(--secondary)]">☀ / 🌙</button>
-
-          <button id="fbBadge" onclick="switchTab('targets')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--warning)] hover:bg-[var(--secondary)] cursor-pointer">
-            <span id="fbDot" class="w-2 h-2 rounded-full bg-[var(--warning)]"></span>
-            <span id="fbStatusText">Local Mode (Setup Firebase)</span>
-          </button>
+          <span id="userBadge" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]"></span>
+          <button id="signOutBtn" class="px-2.5 py-1.5 rounded-md border border-[var(--card-border)] hover:bg-[var(--secondary)]">Sign out</button>
         </div>
       </div>
-
-      <!-- Navigation Tabs -->
       <nav class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1" role="tablist">
-        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="triage" aria-selected="false">🌅 Morning Triage <span id="triageBadge" class="ml-1 px-1.5 py-0.2 rounded-full bg-[var(--error)] text-white text-[10px]"></span></button>
-        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="overview" aria-selected="false">Overview</button>
-        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="meta" aria-selected="true">Meta</button>
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="triage" aria-selected="false">🌅 Morning Triage <span id="triageBadge" class="ml-1 px-1.5 rounded-full bg-[var(--error)] text-white text-[10px]"></span></button>
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="overview" aria-selected="true">Overview</button>
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="meta" aria-selected="false">Meta</button>
         <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="tiktok" aria-selected="false">TikTok</button>
         <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="snap" aria-selected="false">Snapchat</button>
-        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="google" aria-selected="false">Google Ads</button>
-        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="targets" aria-selected="false">Targets &amp; Settings</button>
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="targets" aria-selected="false">Targets &amp; Team</button>
       </nav>
     </header>
-
-    <!-- Main Dynamic Content -->
     <main id="appContent" class="space-y-4"></main>
-
   </div>
 
   <script>
-    const PERIOD_MULT = { mtd: 1, "7d": 0.35, "14d": 0.68, "30d": 1.35 };
-    const STORAGE_KEY = "ads_advisor_v2_todo_state";
-    const TARGETS_KEY = "ads_advisor_v2_targets";
-    const FB_CONFIG_KEY = "ads_advisor_v2_fb_config";
+    // Publishable values only (safe in the browser). Data access is enforced by Row Level Security
+    // and the team list in Supabase; the Windsor key lives only in Edge Function secrets.
+    const SUPABASE_URL = "https://cqpuclvxxdopwusqsbti.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_97yjs95mcYWxB8NJVJdLyQ_46pjpKVd";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-    // Optional: Paste your Firebase Web App config here for permanent team-wide sync,
-    // or paste it directly in the "Targets & Settings" tab in the UI.
-    const DEFAULT_FIREBASE_CONFIG = {
-      apiKey: "",
-      authDomain: "",
-      projectId: "",
-      storageBucket: "",
-      messagingSenderId: "",
-      appId: ""
+    const state = {
+      user: null, role: null, clients: [], client: localStorage.getItem("aa_client") || "", period: "7d", tab: "overview",
+      selectedCampaign: 0, auditWindow: "today", actionFilter: "all",
+      liveCache: {}, triage: null, todos: {}, events: [], team: [], loading: false, error: ""
     };
 
-    let db = null;
-    let fbConnected = false;
-
-    function initFirebase() {
-      const savedCfg = loadJSON(FB_CONFIG_KEY, null);
-      const cfg = (savedCfg && savedCfg.apiKey && savedCfg.projectId) ? savedCfg : DEFAULT_FIREBASE_CONFIG;
-      if (!cfg || !cfg.apiKey || !cfg.projectId || typeof firebase === "undefined") {
-        updateFbBadge(false);
-        return;
-      }
-      try {
-        if (!firebase.apps.length) firebase.initializeApp(cfg);
-        db = firebase.firestore();
-        fbConnected = true;
-        updateFbBadge(true, cfg.projectId);
-
-        // Real-time listener for To-Do statuses
-        db.collection("ads_advisor_todos").onSnapshot(snap => {
-          const next = { ...state.todoState };
-          snap.forEach(doc => {
-            const d = doc.data();
-            if (d && d.status) next[doc.id] = d.status;
-          });
-          state.todoState = next;
-          saveJSON(STORAGE_KEY, next);
-          render();
-        }, err => {
-          console.warn("Firestore todos listener error:", err);
-        });
-
-        // Real-time listener for Client Targets
-        db.collection("ads_advisor_targets").onSnapshot(snap => {
-          const next = { ...state.customTargets };
-          snap.forEach(doc => {
-            const d = doc.data();
-            if (d) next[doc.id] = { sales: Number(d.sales), roas: Number(d.roas) };
-          });
-          state.customTargets = next;
-          saveJSON(TARGETS_KEY, next);
-          render();
-        }, err => {
-          console.warn("Firestore targets listener error:", err);
-        });
-      } catch (e) {
-        console.warn("Firebase init failed:", e);
-        updateFbBadge(false);
-      }
-    }
-
-    function updateFbBadge(connected, projectId) {
-      const badge = document.getElementById("fbBadge");
-      const dot = document.getElementById("fbDot");
-      const txt = document.getElementById("fbStatusText");
-      if (!badge || !dot || !txt) return;
-      if (connected) {
-        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--success)] hover:bg-[var(--secondary)] cursor-pointer";
-        dot.className = "w-2 h-2 rounded-full bg-[var(--success)]";
-        txt.textContent = "Firebase Live (" + projectId + ")";
-      } else {
-        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--warning)] hover:bg-[var(--secondary)] cursor-pointer";
-        dot.className = "w-2 h-2 rounded-full bg-[var(--warning)]";
-        txt.textContent = "Local Mode (Setup Firebase)";
-      }
-    }
-
-    function loadJSON(key, fallback) {
-      try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; } catch { return fallback; }
-    }
-    function saveJSON(key, val) {
-      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
-    }
-
-    const ACCOUNT_IDS = {
-      reem:    { meta: "1339924034716357", tiktok: "7691353060538351617", snap: "a0b12161-92c6-471c-b239-c0a8a791dcab", google: "728-280-5244" },
-      deem:    { meta: "9752583388115101", tiktok: "7551199011739566096", snap: "cf2e08c8-13bc-44de-9fbd-c816c7fbbbd0", google: "469-310-8256" },
-      jazwers: { meta: "782976059885930",  tiktok: "7231192366617542657", snap: "90540060-6618-4ef1-9402-a89bfd34790", google: "980-027-2555" }
-    };
-
-    function buildDeepLink(platId, accountId, level, entityId) {
-      if (platId === "meta") {
-        const path = level === "Campaign" ? "campaigns" : (level === "Ad Set" ? "adsets" : "ads");
-        const param = level === "Campaign" ? "selected_campaign_ids" : (level === "Ad Set" ? "selected_adset_ids" : "selected_ad_ids");
-        return `https://adsmanager.facebook.com/adsmanager/manage/${path}?act=${accountId}&${param}=${entityId}`;
-      }
-      if (platId === "tiktok") return `https://ads.tiktok.com/i18n/perf?aadvid=${accountId}`;
-      if (platId === "snap") return `https://ads.snapchat.com/manage/${accountId}`;
-      return `https://ads.google.com/aw/campaigns?ocid=${accountId.replace(/-/g, "")}`;
-    }
-
-    function creativeThumbHtml(title, formatLabel, metricLabel) {
-      return `
-        <div class="mt-1.5 flex items-center gap-2.5 p-2 rounded-md bg-[var(--background)] border border-[var(--card-border)]">
-          <div class="w-11 h-14 rounded bg-gradient-to-br from-[var(--primary)]/30 to-[var(--warning)]/30 border border-[var(--card-border)] flex flex-col items-center justify-center shrink-0 text-[10px] font-bold">
-            <span>▶</span>
-            <span>9:16</span>
-          </div>
-          <div class="min-w-0 text-xs">
-            <div class="font-semibold truncate">${title}</div>
-            <div class="text-[var(--muted-foreground)]">${formatLabel}</div>
-            <div class="text-[var(--warning)] font-medium">${metricLabel}</div>
-          </div>
-        </div>
-      `;
-    }
-
-    const CLIENT_PROFILES = {
-      reem:    { name: "ريم", targetSales: 40000, targetRoas: 3.20, spend: 9840, sales: 32570, purchases: 194, bias: "snap" },
-      deem:    { name: "ديم", targetSales: 50000, targetRoas: 3.00, spend: 12450, sales: 41085, purchases: 248, bias: "meta" },
-      jazwers: { name: "جازويرس", targetSales: 35000, targetRoas: 3.10, spend: 7900, sales: 26860, purchases: 152, bias: "tiktok" }
-    };
-
-    function buildClientData(clientKey, periodKey, customTargets) {
-      const base = CLIENT_PROFILES[clientKey] || CLIENT_PROFILES.reem;
-      const mult = PERIOD_MULT[periodKey] || 1;
-      const tSales = (customTargets[clientKey] && Number(customTargets[clientKey].sales)) || base.targetSales;
-      const tRoas = (customTargets[clientKey] && Number(customTargets[clientKey].roas)) || base.targetRoas;
-
-      const spend = Math.round(base.spend * mult);
-      const sales = Math.round(base.sales * mult);
-      const purchases = Math.max(12, Math.round(base.purchases * mult));
-      const roas = sales / Math.max(1, spend);
-      const cpa = spend / purchases;
-      const pacePct = Math.min(100, Math.round((sales / Math.max(1, tSales)) * 100));
-
-      const splits = {
-        meta: { label: "Meta", share: 0.36, roasMult: 1.08, urlBase: "https://adsmanager.facebook.com/adsmanager/manage" },
-        tiktok: { label: "TikTok", share: 0.22, roasMult: 0.88, urlBase: "https://ads.tiktok.com/i18n/perf" },
-        snap: { label: "Snapchat", share: 0.29, roasMult: 1.01, urlBase: "https://ads.snapchat.com/manage" },
-        google: { label: "Google Ads", share: 0.13, roasMult: 0.96, urlBase: "https://ads.google.com/aw/campaigns" }
-      };
-
-      const platforms = Object.keys(splits).map(pid => {
-        const sp = splits[pid];
-        const pSpend = Math.round(spend * sp.share);
-        const pSales = Math.round(pSpend * roas * sp.roasMult);
-        const pRoas = pSales / Math.max(1, pSpend);
-        const pPurchases = Math.max(4, Math.round(purchases * sp.share));
-        const pCpa = pSpend / pPurchases;
-        const tone = pRoas >= tRoas ? "success" : (pRoas >= tRoas * 0.88 ? "warning" : "error");
-        const status = tone === "success" ? "Scale +15%" : (tone === "warning" ? "Cut Weakest -20%" : "Needs Fix");
-        return { id: pid, name: sp.label, spend: pSpend, sales: pSales, roas: pRoas, purchases: pPurchases, cpa: pCpa.toFixed(1), status, tone, urlBase: sp.urlBase };
-      });
-
-      const campaignsByPlat = {};
-      platforms.forEach(p => {
-        const c1Spend = Math.round(p.spend * 0.52);
-        const c1Sales = Math.round(c1Spend * (p.roas * 0.94));
-        const c2Spend = Math.round(p.spend * 0.30);
-        const c2Sales = Math.round(c2Spend * (p.roas * 1.16));
-        const c3Spend = Math.max(100, p.spend - c1Spend - c2Spend);
-        const c3Sales = Math.max(200, p.sales - c1Sales - c2Sales);
-
-        const c1Name = `${p.id.toUpperCase()}_${clientKey}_Broad_Main`;
-        const c2Name = `${p.id.toUpperCase()}_${clientKey}_Retargeting`;
-        const c3Name = `${p.id.toUpperCase()}_${clientKey}_Collection`;
-        const acctId = (ACCOUNT_IDS[clientKey] && ACCOUNT_IDS[clientKey][p.id]) || "000000000";
-
-        campaignsByPlat[p.id] = [
-          {
-            name: c1Name, platform: p.name, platId: p.id, accountId: acctId, spend: c1Spend, sales: c1Sales,
-            spendShare: "52.0%", salesShare: Math.round((c1Sales / Math.max(1, p.sales)) * 100) + "%",
-            roas: c1Sales / Math.max(1, c1Spend), cpa: (c1Spend / Math.max(1, Math.round(p.purchases * 0.5))).toFixed(1),
-            action: p.roas < tRoas ? "Cut -20%" : "Scale +15%",
-            scaling: { prev: Math.round(c1Spend * 0.84), now: c1Spend, extraSales: Math.round(c1Sales * 0.14), mroas: (p.roas * 0.72).toFixed(2), verdict: p.roas < tRoas ? "✕ NOT PAYING" : "✓ WORKING", tone: p.roas < tRoas ? "error" : "success" },
-            drilldown: [
-              {
-                id: `${clientKey}_${p.id}_c1`,
-                level: "Campaign",
-                category: p.roas < tRoas ? "cut" : "scale",
-                tone: p.roas < tRoas ? "error" : "success",
-                badge: p.roas < tRoas ? "↓ CUT BUDGET -20%" : "↑ SCALE +15%",
-                entity: c1Name,
-                spendShare: "52.0%",
-                salesShare: Math.round((c1Sales / Math.max(1, p.sales)) * 100) + "%",
-                urlLabel: `Open Campaign in ${p.name} (Acct ${acctId}) ↗`,
-                url: buildDeepLink(p.id, acctId, "Campaign", `${clientKey}_${p.id}_cmp1`),
-                stats: [`ROAS: ${(c1Sales / Math.max(1, c1Spend)).toFixed(2)}x vs ${tRoas.toFixed(2)} Target`, `Spend: ${c1Spend.toLocaleString()} SAR`],
-                happened: p.roas < tRoas ? `ROAS remained below the ${tRoas.toFixed(2)}x target for 2 consecutive days.` : `Campaign outperformed ${tRoas.toFixed(2)}x target with stable CPA.`,
-                action: p.roas < tRoas ? `Lower daily budget on '${c1Name}' by 20% (${Math.round(c1Spend / 7)} → ${Math.round((c1Spend / 7) * 0.8)} SAR/day).` : `Increase daily budget on '${c1Name}' by 15% (+${Math.round((c1Spend / 7) * 0.15)} SAR/day).`,
-                note: "Re-check performance tomorrow after 24 hours.",
-                state: "open"
-              },
-              {
-                id: `${clientKey}_${p.id}_as1`,
-                level: "Ad Set",
-                category: "cut",
-                tone: "error",
-                badge: "↓ SET ~31 SAR/DAY",
-                entity: `creative_desgin_ABO_${clientKey}`,
-                spendShare: "18.4%",
-                salesShare: "11.2%",
-                urlLabel: `Open Ad Set in ${p.name} (Acct ${acctId}) ↗`,
-                url: buildDeepLink(p.id, acctId, "Ad Set", `${clientKey}_${p.id}_as1`),
-                stats: ["7d Spend: +86% (+183 SAR)", "Extra Sales: -63 SAR", `mROAS: -0.34x vs ${tRoas.toFixed(2)} Target`],
-                happened: "Increasing spend by 86% (+183 SAR) produced -63 SAR in extra sales.",
-                action: `Lower daily budget on 'creative_desgin_ABO_${clientKey}' back to ~31 SAR/day.`,
-                note: "Keep at ~31 SAR/day until marginal ROAS stabilizes.",
-                state: "open"
-              },
-              {
-                id: `${clientKey}_${p.id}_ad1`,
-                level: "Ad",
-                category: "creatives",
-                tone: "warning",
-                badge: "↻ RE-UPLOAD CREATIVE",
-                entity: `${p.id.toUpperCase()}_Hook_Video_03`,
-                spendShare: "11.5%",
-                salesShare: "7.8%",
-                urlLabel: `Open Ad Creative in ${p.name} (Acct ${acctId}) ↗`,
-                url: buildDeepLink(p.id, acctId, "Ad", `${clientKey}_${p.id}_ad1`),
-                creative: { title: `${p.id.toUpperCase()}_Hook_Video_03`, format: "9:16 Video • 15s UGC", metric: "Freq 3.7 • CTR -25%" },
-                stats: ["7d Freq: 3.7", "CTR: -25% vs prev 7d", `ROAS: ${(p.roas * 0.78).toFixed(2)}x`],
-                happened: "7-day frequency exceeded 3.5 and CTR dropped 25% week-over-week.",
-                action: "Duplicate with a fresh 3-second opening hook and pause the fatigued ad.",
-                note: "Keep the winning product offer frame at the end.",
-                state: "open"
-              }
-            ]
-          },
-          {
-            name: c2Name, platform: p.name, platId: p.id, spend: c2Spend, sales: c2Sales,
-            spendShare: "30.0%", salesShare: Math.round((c2Sales / Math.max(1, p.sales)) * 100) + "%",
-            roas: c2Sales / Math.max(1, c2Spend), cpa: (c2Spend / Math.max(1, Math.round(p.purchases * 0.34))).toFixed(1),
-            action: "Scale +15%",
-            scaling: { prev: Math.round(c2Spend * 0.85), now: c2Spend, extraSales: Math.round(c2Sales * 0.22), mroas: (p.roas * 1.35).toFixed(2), verdict: "✓ WORKING", tone: "success" }
-          },
-          {
-            name: c3Name, platform: p.name, platId: p.id, spend: c3Spend, sales: c3Sales,
-            spendShare: "18.0%", salesShare: Math.round((c3Sales / Math.max(1, p.sales)) * 100) + "%",
-            roas: c3Sales / Math.max(1, c3Spend), cpa: (c3Spend / Math.max(1, Math.round(p.purchases * 0.16))).toFixed(1),
-            action: "Keep",
-            scaling: { prev: Math.round(c3Spend * 1.18), now: c3Spend, extraSales: -Math.round(c3Sales * 0.08), mroas: "1.42", verdict: "✓ GOOD CUT", tone: "success" }
-          }
-        ];
-      });
-
-      return {
-        key: clientKey,
-        name: base.name,
-        targetSales: tSales,
-        targetRoas: tRoas,
-        kpis: { spend: spend.toLocaleString(), sales: sales.toLocaleString(), roas: roas.toFixed(2) + "x", purchases: purchases.toLocaleString(), cpa: cpa.toFixed(1), pace: pacePct + "%" },
-        deltas: { spend: "+6% vs prev", sales: "+12% vs prev", roas: (roas >= tRoas ? "+" : "") + (roas - tRoas).toFixed(2) + "x vs target", purchases: "+" + Math.max(3, Math.round(purchases * 0.08)), cpa: "-5% (better)", pace: pacePct >= 75 ? "On Track" : "Needs Push" },
-        platforms,
-        campaignsByPlat,
-        alerts: [
-          {
-            tone: "error",
-            badge: "↓ CUT BUDGET -20%",
-            target: { platform: "Snapchat", entity: `Weakest Campaigns (${base.name})`, urgency: "Act Now", urlLabel: "Open Snapchat Campaigns ↗", url: "https://ads.snapchat.com/manage" },
-            stats: ["Yesterday: 1.87 ROAS", "2d ago: 2.33 ROAS", `Target: ${tRoas.toFixed(2)} ROAS`],
-            happened: `Snapchat ROAS dropped below ${tRoas.toFixed(2)}x for 2 consecutive days.`,
-            action: "Lower daily budget on the weakest Snapchat campaigns by 20%.",
-            note: "Re-check performance tomorrow before making further cuts."
-          },
-          {
-            tone: "success",
-            badge: "✦ REPLICATE OFFER",
-            target: { platform: "Meta", entity: "Account-wide Funnel", urgency: "Clear Signal", urlLabel: "Open Meta Ads Manager ↗", url: "https://adsmanager.facebook.com" },
-            stats: ["ROAS: +29.3%", "LPV → ATC: 16.3% → 27.0% (+65.6%)"],
-            happened: "A much higher share of landing page visitors added to cart (+65.6% ATC rate).",
-            action: "Identify what changed on the landing page or offer and apply it to more ads.",
-            note: "Strongest lift came from offer/price framing."
-          },
-          {
-            tone: "warning",
-            badge: "👁 HOLD / MONITOR",
-            target: { platform: "All Platforms", entity: "Store-wide Traffic", urgency: "Likely", urlLabel: "View Store Analytics ↗", url: "#" },
-            stats: ["Snapchat CVR: +110.4%", "Multi-platform lift"],
-            happened: "Conversion rate jumped across multiple platforms at the same time.",
-            action: "Do not scale or judge individual ads based on this temporary spike.",
-            note: "Likely driven by a store-wide promotion or payday; expect it to fade."
-          }
-        ]
-      };
-    }
-
-    let state = {
-      client: "reem",
-      period: "7d",
-      tab: "meta",
-      selectedCampaign: "",
-      auditWindow: "today",
-      actionFilter: "all",
-      liveCache: {},
-      triageLive: null,
-      loadingLive: false,
-      todoState: loadJSON(STORAGE_KEY, {}),
-      customTargets: loadJSON(TARGETS_KEY, {})
-    };
-
-    async function loadLiveClient(clientKey, periodKey, force = false) {
-      const ck = clientKey + "_" + periodKey;
-      if (!force && state.liveCache[ck]) return state.liveCache[ck];
-      try {
-        state.loadingLive = true;
-        const res = await fetch(`/api/client?client=${encodeURIComponent(clientKey)}&period=${encodeURIComponent(periodKey)}&refresh=${force ? 1 : 0}`);
-        if (!res.ok) throw new Error("API error");
-        const data = await res.json();
-        state.liveCache[ck] = data;
-        state.loadingLive = false;
-        return data;
-      } catch (e) {
-        state.loadingLive = false;
-        return null;
-      }
-    }
-
-    async function loadLiveTriage(periodKey, force = false) {
-      if (!force && state.triageLive && state.triageLive.period === periodKey) return state.triageLive.items;
-      try {
-        const res = await fetch(`/api/triage?period=${encodeURIComponent(periodKey)}&refresh=${force ? 1 : 0}`);
-        if (!res.ok) throw new Error("Triage API error");
-        const data = await res.json();
-        state.triageLive = { period: periodKey, items: data.items || [] };
-        return state.triageLive.items;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    async function forceRefreshLive() {
-      const btn = document.getElementById("refreshLiveBtn");
-      if (btn) btn.textContent = "⏳ Syncing...";
-      state.liveCache = {};
-      state.triageLive = null;
-      await render(true);
-      if (btn) btn.textContent = "🔄 Sync Windsor";
-    }
-
+    // ---------- helpers ----------
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const money = (n, cur = "SAR") => `${Math.round(Number(n) || 0).toLocaleString("en-US")} ${cur}`;
+    const curOf = (d) => (d && d.currency) || "SAR";
     function badgeClass(tone) {
       if (tone === "success") return "bg-[var(--success)]/15 text-[var(--success)] border border-[var(--success)]/30";
       if (tone === "warning") return "bg-[var(--warning)]/15 text-[var(--warning)] border border-[var(--warning)]/30";
       return "bg-[var(--error)]/15 text-[var(--error)] border border-[var(--error)]/30";
     }
+    const borderAccent = (tone) => tone === "success" ? "border-l-4 border-l-[var(--success)]" : tone === "warning" ? "border-l-4 border-l-[var(--warning)]" : "border-l-4 border-l-[var(--error)]";
+    const todoState = (r) => (state.todos[r.id] && state.todos[r.id].status) || r.state;
+    const canEditTargets = () => state.role === "admin" || state.role === "leader";
 
-    function borderAccent(tone) {
-      if (tone === "success") return "border-l-4 border-l-[var(--success)]";
-      if (tone === "warning") return "border-l-4 border-l-[var(--warning)]";
-      return "border-l-4 border-l-[var(--error)]";
+    async function api(body) {
+      const { data, error } = await sb.functions.invoke("ads-api", { body });
+      if (error) {
+        let msg = error.message;
+        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
+        throw new Error(msg);
+      }
+      return data;
     }
 
-    function renderDecisionCard(item, actionsHtml = "") {
+    // ---------- auth ----------
+    function showAuth(msg = "") {
+      document.getElementById("appShell").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+      document.getElementById("authMsg").textContent = msg;
+    }
+    function showApp() {
+      document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("appShell").classList.remove("hidden");
+    }
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const mode = e.submitter && e.submitter.dataset.mode;
+      const email = document.getElementById("authEmail").value.trim().toLowerCase();
+      const password = document.getElementById("authPassword").value;
+      const msg = document.getElementById("authMsg");
+      msg.textContent = "…";
+      if (mode === "signup") {
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+        if (error) { msg.textContent = error.message; return; }
+        msg.textContent = data.session ? "Account created." : "Check your inbox and click the confirmation link, then sign in here.";
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) msg.textContent = error.message;
+      }
+    });
+    document.getElementById("signOutBtn").addEventListener("click", () => sb.auth.signOut());
+
+    let booted = false;
+    sb.auth.onAuthStateChange((_event, session) => {
+      if (!session) { booted = false; state.user = null; showAuth(); return; }
+      if (booted && state.user && state.user.id === session.user.id) return;
+      booted = true; state.user = session.user;
+      setTimeout(boot, 0); // don't call Supabase inside the auth callback
+    });
+
+    async function boot() {
+      showApp();
+      document.getElementById("userBadge").textContent = state.user.email;
+      document.getElementById("appContent").innerHTML = loadingHtml("Loading clients…");
+      try {
+        const res = await api({ action: "clients" });
+        state.role = res.role;
+        state.clients = res.clients || [];
+      } catch (e) {
+        if (/team list/i.test(e.message)) { await sb.auth.signOut(); showAuth(`${state.user ? "" : ""}This email is not on the team list yet. Ask the admin to add it.`); return; }
+        document.getElementById("appContent").innerHTML = errorHtml(e.message); return;
+      }
+      const sel = document.getElementById("clientSelect");
+      sel.innerHTML = state.clients.map((c) => `<option value="${esc(c.key)}">Client: ${esc(c.name)}${c.platforms.length ? "" : " (no accounts yet)"}</option>`).join("");
+      if (!state.clients.find((c) => c.key === state.client)) state.client = (state.clients.find((c) => c.platforms.length) || state.clients[0] || {}).key || "";
+      sel.value = state.client;
+      await Promise.all([loadTodos(), loadEvents(), loadTeam()]);
+      subscribeRealtime();
+      render();
+    }
+
+    // ---------- shared team data ----------
+    async function loadTodos() {
+      const since = new Date(Date.now() - 14 * 864e5).toISOString();
+      const { data } = await sb.from("todos").select("item_id, status, updated_by, updated_at").gte("updated_at", since);
+      state.todos = Object.fromEntries((data || []).map((t) => [t.item_id, t]));
+    }
+    async function loadEvents() {
+      const since = new Date(Date.now() - 8 * 864e5).toISOString();
+      const { data } = await sb.from("todo_events").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(1000);
+      state.events = data || [];
+    }
+    async function loadTeam() {
+      const { data } = await sb.from("team_members").select("email, role, display_name").order("email");
+      state.team = data || [];
+    }
+    let rtChannel = null;
+    function subscribeRealtime() {
+      if (rtChannel) sb.removeChannel(rtChannel);
+      rtChannel = sb.channel("team")
+        .on("postgres_changes", { event: "*", schema: "public", table: "todos" }, async (p) => {
+          if (p.new && p.new.item_id) state.todos[p.new.item_id] = p.new;
+          await loadEvents(); render();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "clients" }, (p) => {
+          const c = state.clients.find((x) => x.key === (p.new && p.new.key));
+          if (c) { c.targetSales = Number(p.new.target_sales); c.targetRoas = Number(p.new.target_roas); }
+          state.liveCache = {}; state.triage = null; render();
+        })
+        .subscribe();
+    }
+
+    // ---------- live data ----------
+    async function loadClient(force = false) {
+      const ck = state.client + "_" + state.period;
+      if (!force && state.liveCache[ck]) return state.liveCache[ck];
+      const d = await api({ action: "client", client: state.client, period: state.period, refresh: force });
+      state.liveCache[ck] = d;
+      return d;
+    }
+    async function loadTriage(force = false) {
+      if (!force && state.triage && state.triage.period === state.period) return state.triage;
+      state.triage = await api({ action: "triage", period: state.period, refresh: force });
+      return state.triage;
+    }
+
+    // ---------- rendering ----------
+    const loadingHtml = (txt) => `<div class="p-8 rounded-lg bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-center gap-3 text-sm text-[var(--muted-foreground)]"><span class="spinner"></span>${esc(txt)}</div>`;
+    const errorHtml = (txt) => `<div class="p-4 rounded-lg bg-[var(--error)]/10 border border-[var(--error)]/40 text-sm"><strong class="text-[var(--error)]">Error:</strong> ${esc(txt)}</div>`;
+    function errorsBanner(errors) {
+      if (!errors || !errors.length) return "";
+      return `<div class="p-3 rounded-lg bg-[var(--warning)]/10 border border-[var(--warning)]/40 text-xs space-y-1">
+        <div class="font-bold text-[var(--warning)]">Some accounts could not be loaded from Windsor — their numbers are missing below:</div>
+        ${errors.slice(0, 8).map((e) => `<div class="font-mono">${esc(e)}</div>`).join("")}</div>`;
+    }
+
+    function renderDecisionCard(item) {
       return `
         <div class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] ${borderAccent(item.tone)} space-y-3">
-          <div class="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
-            <div class="space-y-1.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded text-xs font-bold tracking-wide ${badgeClass(item.tone)}">${item.badge}</span>
-                <span class="text-xs px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold">${item.target.urgency}</span>
-              </div>
-              <div class="text-sm font-bold leading-snug">
-                <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)] mr-1.5">Where:</span>
-                ${item.target.platform} — ${item.target.entity}
-              </div>
-              ${item.target.url ? `<div><a href="${item.target.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium text-[var(--link)] hover:underline">${item.target.urlLabel || "Open Entity ↗"}</a></div>` : ""}
+          <div class="space-y-1.5 pb-2.5 border-b border-[var(--card-border)]">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded text-xs font-bold tracking-wide ${badgeClass(item.tone)}">${esc(item.badge)}</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold">${esc(item.target.urgency)}</span>
             </div>
-            ${actionsHtml}
+            <div class="text-sm font-bold"><span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)] mr-1.5">Where:</span>${esc(item.target.platform)} — ${esc(item.target.entity)}</div>
+            ${item.target.url && item.target.url !== "#" ? `<a href="${esc(item.target.url)}" target="_blank" rel="noopener noreferrer" class="ml-2 text-xs font-medium text-[var(--link)] hover:underline">${esc(item.target.urlLabel)}</a>` : ""}
           </div>
-          <div class="space-y-1.5">
-            <div class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">What Happened</div>
-            <div class="flex flex-wrap gap-1.5">
-              ${item.stats.map(s => `<span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs font-semibold font-mono tabular-nums">${s}</span>`).join("")}
-            </div>
-            <p class="text-sm leading-relaxed text-[var(--foreground)]">${item.happened}</p>
-          </div>
-          <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)] space-y-1">
-            <div class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Action to Do</div>
-            <div class="text-sm font-bold leading-snug text-[var(--foreground)]">${item.action}</div>
-          </div>
-          ${item.note ? `<div class="text-xs leading-relaxed text-[var(--muted-foreground)]"><span class="font-bold uppercase tracking-wider text-[var(--warning)] mr-1.5">Note:</span>${item.note}</div>` : ""}
-        </div>
-      `;
+          <div class="flex flex-wrap gap-1.5">${item.stats.map((s) => `<span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs font-semibold font-mono tabular-nums">${esc(s)}</span>`).join("")}</div>
+          <p class="text-sm">${esc(item.happened)}</p>
+          <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]"><div class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Action to Do</div><div class="text-sm font-bold">${esc(item.action)}</div></div>
+        </div>`;
+    }
+
+    function trendSvg(daily) {
+      if (!daily || daily.length < 2) return `<div class="h-44 flex items-center justify-center text-xs text-[var(--muted-foreground)]">Not enough daily data for a trend.</div>`;
+      const W = 600, H = 170, L = 40, R = 585, T = 15, B = 140;
+      const max = Math.max(1, ...daily.map((d) => Math.max(d.spend, d.sales)));
+      const x = (i) => L + (i * (R - L)) / (daily.length - 1);
+      const y = (v) => B - (v / max) * (B - T);
+      const pts = (k) => daily.map((d, i) => `${x(i).toFixed(1)},${y(d[k]).toFixed(1)}`).join(" ");
+      const lbl = (i) => daily[i].date.slice(5);
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-44 min-w-[420px]">
+        <line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="var(--card-border)" />
+        <line x1="${L}" y1="${(T + B) / 2}" x2="${R}" y2="${(T + B) / 2}" stroke="var(--card-border)" stroke-dasharray="3,3" />
+        <text x="2" y="${T + 4}" fill="var(--muted-foreground)" font-size="11">${Math.round(max).toLocaleString()}</text>
+        <polyline fill="none" stroke="var(--chart-1)" stroke-width="2.5" points="${pts("sales")}" />
+        <polyline fill="none" stroke="var(--chart-2)" stroke-width="2" points="${pts("spend")}" />
+        <text x="${L}" y="158" fill="var(--muted-foreground)" font-size="11">${lbl(0)}</text>
+        <text x="${(L + R) / 2 - 15}" y="158" fill="var(--muted-foreground)" font-size="11">${lbl(Math.floor(daily.length / 2))}</text>
+        <text x="${R - 35}" y="158" fill="var(--muted-foreground)" font-size="11">${lbl(daily.length - 1)}</text>
+      </svg>`;
     }
 
     function renderOverview(d) {
-      const k = d.kpis;
+      const k = d.kpis, cur = curOf(d);
+      const roasPct = Math.min(100, Math.round(((k.raw.roas || 0) / Math.max(0.01, d.targetRoas)) * 100));
       const cards = [
-        { label: "Total Spend", val: k.spend + " SAR", delta: d.deltas.spend },
-        { label: "Total Sales", val: k.sales + " SAR", delta: d.deltas.sales },
+        { label: "Total Spend", val: `${k.spend} ${cur}`, delta: d.deltas.spend },
+        { label: "Total Sales", val: `${k.sales} ${cur}`, delta: d.deltas.sales },
         { label: "Blended ROAS", val: k.roas, delta: d.deltas.roas },
         { label: "Purchases", val: k.purchases, delta: d.deltas.purchases },
-        { label: "Avg CPA", val: k.cpa + " SAR", delta: d.deltas.cpa },
-        { label: "Goal Pacing", val: k.pace, delta: d.deltas.pace }
+        { label: "Avg CPA", val: `${k.cpa} ${cur}`, delta: d.deltas.cpa },
+        { label: "Goal Pacing", val: k.pace, delta: d.deltas.pace },
       ];
-
+      const periodLabel = document.querySelector(`#periodSelect option[value="${state.period}"]`).textContent;
       return `
-        <!-- TOP OF OVERVIEW: Targets for This Month & Progress -->
+        ${errorsBanner(d.errors)}
         <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--warning)]">Targets for This Month &amp; Progress</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">${d.name} • Progress against monthly goals (${state.period.toUpperCase()})</p>
+              <p class="text-xs text-[var(--muted-foreground)]">${esc(d.name)} • ${esc(periodLabel)}${state.period !== "mtd" ? " • switch to MTD for true monthly pacing" : ""}</p>
             </div>
-            <span class="px-2.5 py-1 rounded text-xs font-bold ${badgeClass('success')}">${k.pace} • ${d.deltas.pace}</span>
+            <span class="px-2.5 py-1 rounded text-xs font-bold ${badgeClass(d.deltas.pace === "On Track" ? "success" : "warning")}">${k.pace} • ${esc(d.deltas.pace)}</span>
           </div>
-
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)] space-y-1.5">
-              <div class="flex justify-between text-xs">
-                <span class="text-[var(--muted-foreground)]">Sales Target</span>
-                <span class="font-bold tabular-nums">${k.sales} / ${d.targetSales.toLocaleString()} SAR</span>
-              </div>
-              <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
-                <div class="h-full bg-[var(--primary)] rounded-full" style="width: ${k.pace}"></div>
-              </div>
-              <div class="text-xs text-[var(--muted-foreground)]">${k.pace} achieved (${d.deltas.sales})</div>
+              <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Sales Target</span><span class="font-bold tabular-nums">${k.sales} / ${d.targetSales.toLocaleString()} ${cur}</span></div>
+              <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden"><div class="h-full bg-[var(--primary)] rounded-full" style="width:${k.pace}"></div></div>
+              <div class="text-xs text-[var(--muted-foreground)]">${k.pace} of monthly target</div>
             </div>
-
             <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)] space-y-1.5">
-              <div class="flex justify-between text-xs">
-                <span class="text-[var(--muted-foreground)]">ROAS Target</span>
-                <span class="font-bold tabular-nums">${k.roas} vs ${d.targetRoas.toFixed(2)}x</span>
-              </div>
-              <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
-                <div class="h-full bg-[var(--success)] rounded-full" style="width: 100%"></div>
-              </div>
-              <div class="text-xs text-[var(--success)] font-medium">${d.deltas.roas}</div>
+              <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">ROAS Target</span><span class="font-bold tabular-nums">${k.roas} vs ${d.targetRoas.toFixed(2)}x</span></div>
+              <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden"><div class="h-full ${k.raw.roas >= d.targetRoas ? "bg-[var(--success)]" : "bg-[var(--error)]"} rounded-full" style="width:${roasPct}%"></div></div>
+              <div class="text-xs ${k.raw.roas >= d.targetRoas ? "text-[var(--success)]" : "text-[var(--error)]"} font-medium">${esc(d.deltas.roas)}</div>
             </div>
-
             <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)] space-y-1.5">
-              <div class="flex justify-between text-xs">
-                <span class="text-[var(--muted-foreground)]">Spend MTD</span>
-                <span class="font-bold tabular-nums">${k.spend} SAR</span>
-              </div>
-              <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
-                <div class="h-full bg-[var(--chart-2)] rounded-full" style="width: ${k.pace}"></div>
-              </div>
-              <div class="text-xs text-[var(--muted-foreground)]">Avg CPA: ${k.cpa} SAR (${d.deltas.cpa})</div>
+              <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Spend (${esc(periodLabel)})</span><span class="font-bold tabular-nums">${k.spend} ${cur}</span></div>
+              <div class="text-xs text-[var(--muted-foreground)]">Avg CPA: ${k.cpa} ${cur}</div>
             </div>
           </div>
         </section>
-
-        <!-- KPI Grid -->
         <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          ${cards.map(c => `
-            <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)]">
-              <div class="text-xs text-[var(--muted-foreground)]">${c.label}</div>
-              <div class="text-lg font-semibold mt-1 tabular-nums">${c.val}</div>
-              <div class="text-xs text-[var(--muted-foreground)] mt-1">${c.delta}</div>
-            </div>
-          `).join("")}
+          ${cards.map((c) => `<div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)]"><div class="text-xs text-[var(--muted-foreground)]">${c.label}</div><div class="text-lg font-semibold mt-1 tabular-nums">${esc(c.val)}</div><div class="text-xs text-[var(--muted-foreground)] mt-1">${esc(c.delta)}</div></div>`).join("")}
         </section>
-
-        <!-- Structured Signal Cards -->
-        <section class="space-y-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Key Signals &amp; Cross-Platform Context</h2>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            ${d.alerts.map(a => renderDecisionCard(a)).join("")}
-          </div>
-        </section>
-
-        <!-- Chart + Platform Split -->
+        ${d.alerts.length ? `<section class="space-y-2"><h2 class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Key Signals by Platform</h2><div class="grid grid-cols-1 md:grid-cols-3 gap-3">${d.alerts.map(renderDecisionCard).join("")}</div></section>` : ""}
         <section class="grid grid-cols-1 lg:grid-cols-3 gap-3">
           <div class="lg:col-span-2 p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">
             <div class="flex items-center justify-between">
-              <div>
-                <h2 class="text-sm font-semibold">Spend vs Sales Trend (Last 14 Days)</h2>
-                <p class="text-xs text-[var(--muted-foreground)]">Aggregated across Meta, TikTok, Snapchat &amp; Google Ads</p>
-              </div>
-              <div class="flex items-center gap-3 text-xs">
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-1)] inline-block"></span> Sales</span>
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-2)] inline-block"></span> Spend</span>
-              </div>
+              <div><h2 class="text-sm font-semibold">Spend vs Sales Trend</h2><p class="text-xs text-[var(--muted-foreground)]">Daily, all connected platforms • ${esc(periodLabel)}</p></div>
+              <div class="flex items-center gap-3 text-xs"><span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-1)] inline-block"></span> Sales</span><span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-2)] inline-block"></span> Spend</span></div>
             </div>
-            <div class="w-full overflow-x-auto">
-              <svg viewBox="0 0 600 170" class="w-full h-44 min-w-[420px]">
-                <line x1="30" y1="140" x2="585" y2="140" stroke="var(--card-border)" stroke-width="1" />
-                <line x1="30" y1="90" x2="585" y2="90" stroke="var(--card-border)" stroke-dasharray="3,3" stroke-width="1" />
-                <line x1="30" y1="40" x2="585" y2="40" stroke="var(--card-border)" stroke-dasharray="3,3" stroke-width="1" />
-                <polyline fill="none" stroke="var(--chart-1)" stroke-width="2.5" points="40,108 80,96 120,102 160,84 200,76 240,82 280,68 320,62 360,70 400,52 440,48 480,55 520,42 560,36" />
-                <polyline fill="none" stroke="var(--chart-2)" stroke-width="2" points="40,126 80,122 120,124 160,118 200,115 240,117 280,112 320,110 360,113 400,106 440,104 480,108 520,102 560,99" />
-                <text x="35" y="158" fill="var(--muted-foreground)" font-size="12">Day 1</text>
-                <text x="285" y="158" fill="var(--muted-foreground)" font-size="12">Day 7</text>
-                <text x="535" y="158" fill="var(--muted-foreground)" font-size="12">Today</text>
-              </svg>
-            </div>
+            <div class="w-full overflow-x-auto">${trendSvg(d.daily)}</div>
           </div>
-
           <div class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">
             <h2 class="text-sm font-semibold">Platform Breakdown</h2>
             <div class="space-y-2 pt-1">
-              ${d.platforms.map(p => `
-                <div onclick="switchTab('${p.id}')" class="cursor-pointer flex items-center justify-between text-xs py-1.5 px-2 rounded hover:bg-[var(--secondary)]/60 border-b border-[var(--card-border)] last:border-0">
-                  <div>
-                    <div class="font-semibold">${p.name}</div>
-                    <div class="text-[var(--muted-foreground)]">Spend ${p.spend.toLocaleString()} SAR • ROAS ${p.roas.toFixed(2)}x</div>
-                  </div>
-                  <span class="px-2 py-0.5 rounded text-xs ${badgeClass(p.tone)}">${p.status}</span>
-                </div>
-              `).join("")}
+              ${d.platforms.filter((p) => p.id !== "google").map((p) => `
+                <div ${p.connected ? `data-goto="${p.id}"` : ""} class="${p.connected ? "cursor-pointer hover:bg-[var(--secondary)]/60" : "opacity-60"} flex items-center justify-between text-xs py-1.5 px-2 rounded border-b border-[var(--card-border)] last:border-0">
+                  <div><div class="font-semibold">${esc(p.name)}</div><div class="text-[var(--muted-foreground)]">${p.connected ? `Spend ${money(p.spend, cur)} • ROAS ${Number(p.roas).toFixed(2)}x` : "No account linked"}</div></div>
+                  <span class="px-2 py-0.5 rounded text-xs ${badgeClass(p.tone)}">${esc(p.status)}</span>
+                </div>`).join("")}
             </div>
           </div>
-        </section>
-      `;
+        </section>`;
     }
 
-    function renderPlatform(d, platId) {
-      const p = d.platforms.find(x => x.id === platId) || d.platforms[0];
-      const camps = d.campaignsByPlat[p.id] || [];
-      if (!camps.length) {
-        return `
-          <section class="p-6 rounded-lg bg-[var(--card)] border border-[var(--card-border)] text-center space-y-2">
-            <div class="text-base font-semibold">${p.name} — ${d.name}</div>
-            <p class="text-xs text-[var(--muted-foreground)]">No active ${p.name} campaigns found for this client/period, or ${p.name} is not connected in Windsor.ai yet.</p>
-          </section>
-        `;
-      }
-      const sel = camps.find(c => c.name === state.selectedCampaign) || camps[0];
-      const rows = sel.drilldown || [
-        {
-          id: `${d.key}_${p.id}_${sel.name}_c`,
-          level: "Campaign",
-          category: sel.roas >= d.targetRoas ? "scale" : "cut",
-          tone: sel.roas >= d.targetRoas ? "success" : "error",
-          badge: sel.action.toUpperCase(),
-          entity: sel.name,
-          spendShare: sel.spendShare,
-          salesShare: sel.salesShare,
-          urlLabel: `Open Campaign in ${p.name} (Acct ${sel.accountId || ''}) ↗`,
-          url: buildDeepLink(p.id, sel.accountId || "000", "Campaign", sel.name),
-          stats: [`Spend: ${sel.spend.toLocaleString()} SAR`, `ROAS: ${sel.roas.toFixed(2)}x vs ${d.targetRoas.toFixed(2)} Target`],
-          happened: `Campaign is running at ${sel.roas.toFixed(2)}x ROAS.`,
-          action: `Apply recommended action: ${sel.action}.`,
-          note: "Hover entity name to inspect account share.",
-          state: "open"
-        },
-        {
-          id: `${d.key}_${p.id}_${sel.name}_as`,
-          level: "Ad Set",
-          category: "cut",
-          tone: "warning",
-          badge: "👁 CHECK AD SET",
-          entity: `AdSet_${sel.name}_01`,
-          spendShare: "19.5%",
-          salesShare: "21.0%",
-          urlLabel: `Open Ad Set in ${p.name} ↗`,
-          url: buildDeepLink(p.id, sel.accountId || "000", "Ad Set", `${sel.name}_as1`),
-          stats: [`CPA: ${sel.cpa} SAR`],
-          happened: "Spend is concentrated in top 1–2 ad sets.",
-          action: "Trim weakest ad set by 20% if below target ROAS.",
-          note: "Re-evaluate after 48 hours.",
-          state: "open"
-        },
-        {
-          id: `${d.key}_${p.id}_${sel.name}_ad`,
-          level: "Ad",
-          category: "creatives",
-          tone: "success",
-          badge: "✦ TEST HOOK",
-          entity: `Creative_${sel.name}_01`,
-          spendShare: "11.0%",
-          salesShare: "13.4%",
-          urlLabel: `Open Ad Creative in ${p.name} ↗`,
-          url: buildDeepLink(p.id, sel.accountId || "000", "Ad", `${sel.name}_ad1`),
-          creative: { title: `Creative_${sel.name}_01`, format: "9:16 Video • 15s", metric: `ROAS: ${sel.roas.toFixed(2)}x` },
-          stats: [`ROAS: ${sel.roas.toFixed(2)}x`],
-          happened: "Top creative drives majority of conversions.",
-          action: "Launch 2 new 3-sec hook variations based on this winner.",
-          note: "Keep original winning ad active.",
-          state: "open"
-        }
-      ];
-
-      const filteredRows = rows.filter(r => {
-        const cur = state.todoState[r.id] || r.state;
+    function filterRows(rows) {
+      return rows.filter((r) => {
         if (state.actionFilter === "all") return true;
-        if (state.actionFilter === "pending") return cur === "open";
+        if (state.actionFilter === "pending") return todoState(r) === "open";
         return r.category === state.actionFilter;
       });
+    }
+    function filterButtons() {
+      return [["all", "All"], ["pending", "Pending Only"], ["scale", "Scale"], ["cut", "Cut"], ["monitor", "Monitor"]].map(([fk, fl]) =>
+        `<button data-filter="${fk}" class="px-2.5 py-1 rounded border border-[var(--card-border)] ${state.actionFilter === fk ? "bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold" : "hover:bg-[var(--secondary)]"}">${fl}</button>`).join("");
+    }
+    function todoButtons(r, i, list) {
+      const cur = todoState(r), done = cur === "done", rej = cur === "rejected";
+      const who = state.todos[r.id] && state.todos[r.id].updated_by;
+      return `<div class="flex flex-wrap items-center gap-1">
+        <button data-todo="${list}:${i}:open" class="px-2 py-1 rounded border border-[var(--card-border)] ${cur === "open" ? "bg-[var(--warning)] text-black font-semibold" : "hover:bg-[var(--secondary)]"}">Pending</button>
+        <button data-todo="${list}:${i}:done" class="px-2 py-1 rounded border border-[var(--card-border)] ${done ? "bg-[var(--success)] text-white font-semibold" : "hover:bg-[var(--secondary)]"}">${done ? "Done ✓" : "Done"}</button>
+        <button data-todo="${list}:${i}:rejected" class="px-2 py-1 rounded border border-[var(--card-border)] ${rej ? "bg-[var(--error)] text-white font-semibold" : "hover:bg-[var(--secondary)]"}">${rej ? "Rejected" : "Reject"}</button>
+      </div>${who && cur !== "open" ? `<div class="text-[10px] text-[var(--muted-foreground)]">by ${esc(who)}</div>` : ""}`;
+    }
+    function shareHover(name, level, sp, sl, cls = "text-sm font-bold") {
+      return `<div class="share-hover block"><div class="${cls} break-words underline decoration-dotted underline-offset-4 cursor-help">${esc(name)}</div>
+        <div class="share-tip"><div class="font-bold text-[var(--warning)] mb-1">Account Share (${esc(level)})</div><div>Spend Share: <strong>${esc(sp)}</strong></div><div>Sales Share: <strong>${esc(sl)}</strong></div></div></div>`;
+    }
 
-      const historySeed = [
-        { id: `${d.key}_${p.id}_h1`, day: "today", time: "Today 11:20", where: `${p.name} — ${camps[0].name}`, action: rows[0].action, status: state.todoState[rows[0].id] || "open", verified: "Awaiting tomorrow's sync" },
-        { id: `${d.key}_${p.id}_h2`, day: "today", time: "Today 11:20", where: `${p.name} — ${rows[1].entity}`, action: rows[1].action, status: state.todoState[rows[1].id] || "open", verified: "Awaiting tomorrow's sync" },
-        { id: `${d.key}_${p.id}_h3`, day: "yesterday", time: "Yesterday 16:45", where: `${p.name} — ${camps[1].name}`, action: "Increase daily budget by +15%", status: state.todoState[`${d.key}_${p.id}_h3`] || "done", verified: "✓ Confirmed in Ad Account (+17.9% spend)" },
-        { id: `${d.key}_${p.id}_h4`, day: "yesterday", time: "Yesterday 14:10", where: `${p.name} — Hook_Video_01`, action: "Re-upload creative with new 3-sec hook", status: state.todoState[`${d.key}_${p.id}_h4`] || "rejected", verified: "Ignored by buyer (7d cooldown)" },
-        { id: `${d.key}_${p.id}_h5`, day: "7d", time: "3 days ago", where: `${p.name} — ${camps[2].name}`, action: "Trim weakest ad set by 20%", status: state.todoState[`${d.key}_${p.id}_h5`] || "done", verified: "✓ Confirmed in Ad Account (-16.7% spend)" },
-        { id: `${d.key}_${p.id}_h6`, day: "7d", time: "5 days ago", where: `${p.name} — Lookalike_1%`, action: "Pause ad set (0 purchases in 7d)", status: state.todoState[`${d.key}_${p.id}_h6`] || "done", verified: "⚠ Marked Done, still spending (re-surfaced)" }
-      ];
+    let visibleRows = { plat: [], triage: [] }; // rows rendered on screen, indexed by data-todo
 
-      const filteredHistory = state.auditWindow === "7d" ? historySeed : historySeed.filter(x => x.day === state.auditWindow);
-      const total = historySeed.length;
-      const doneCount = historySeed.filter(x => x.status === "done").length;
-      const pendCount = historySeed.filter(x => x.status === "open").length;
-      const rejCount = historySeed.filter(x => x.status === "rejected").length;
-      const execRate = Math.round((doneCount / total) * 100);
+    function renderPlatform(d, platId) {
+      const p = d.platforms.find((x) => x.id === platId);
+      const camps = d.campaignsByPlat[platId] || [];
+      const cur = curOf(d);
+      if (!p || !p.connected) {
+        return `<section class="p-6 rounded-lg bg-[var(--card)] border border-[var(--card-border)] text-center space-y-2"><div class="text-base font-semibold">${esc(p ? p.name : platId)} — ${esc(d.name)}</div><p class="text-xs text-[var(--muted-foreground)]">No ${esc(p ? p.name : platId)} ad account is linked to this client. Add it in Supabase (table <code>ad_accounts</code>) once it is connected in Windsor.ai.</p></section>`;
+      }
+      if (p.error) return errorsBanner(d.errors);
+      if (!camps.length) {
+        return `<section class="p-6 rounded-lg bg-[var(--card)] border border-[var(--card-border)] text-center space-y-2"><div class="text-base font-semibold">${esc(p.name)} — ${esc(d.name)}</div><p class="text-xs text-[var(--muted-foreground)]">No ${esc(p.name)} spend in this period.</p></section>`;
+      }
+      const selIdx = Math.min(state.selectedCampaign, camps.length - 1);
+      const sel = camps[selIdx];
+      const rows = filterRows(sel.drilldown || []);
+      visibleRows.plat = rows;
+
+      // Audit: real history from the team's to-do changes for this client + platform.
+      const now = new Date(), startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const inWin = (t) => {
+        const ts = new Date(t).getTime();
+        if (state.auditWindow === "today") return ts >= startToday;
+        if (state.auditWindow === "yesterday") return ts >= startToday - 864e5 && ts < startToday;
+        return ts >= startToday - 6 * 864e5;
+      };
+      const events = state.events.filter((e) => e.client_key === d.key && e.platform === platId);
+      const hist = events.filter((e) => inWin(e.created_at));
+      const latest = {}; events.filter((e) => new Date(e.created_at).getTime() >= startToday - 6 * 864e5).forEach((e) => { if (!latest[e.item_id]) latest[e.item_id] = e; });
+      const lv = Object.values(latest);
+      const doneCount = lv.filter((e) => e.status === "done").length, rejCount = lv.filter((e) => e.status === "rejected").length, pendCount = lv.filter((e) => e.status === "open").length;
+      const execRate = lv.length ? Math.round((doneCount / lv.length) * 100) : 0;
 
       return `
         <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-base font-semibold">${p.name} Report — ${d.name}</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Funnel health, campaign performance analysis, and Campaign → Ad Set → Ad actions</p>
-            </div>
-            <span class="px-2.5 py-1 rounded text-xs font-medium ${badgeClass(p.tone)}">${p.status}</span>
+            <div><h2 class="text-base font-semibold">${esc(p.name)} Report — ${esc(d.name)}</h2><p class="text-xs text-[var(--muted-foreground)]">Account${p.accounts.length > 1 ? "s" : ""}: ${p.accounts.map(esc).join(", ")}</p></div>
+            <span class="px-2.5 py-1 rounded text-xs font-medium ${badgeClass(p.tone)}">${esc(p.status)}</span>
           </div>
-
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]">
-              <div class="text-xs text-[var(--muted-foreground)]">Spend</div>
-              <div class="text-base font-semibold mt-0.5 tabular-nums">${p.spend.toLocaleString()} SAR</div>
-            </div>
-            <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]">
-              <div class="text-xs text-[var(--muted-foreground)]">Sales</div>
-              <div class="text-base font-semibold mt-0.5 tabular-nums">${p.sales.toLocaleString()} SAR</div>
-            </div>
-            <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]">
-              <div class="text-xs text-[var(--muted-foreground)]">ROAS</div>
-              <div class="text-base font-semibold mt-0.5 tabular-nums">${p.roas.toFixed(2)}x</div>
-            </div>
-            <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]">
-              <div class="text-xs text-[var(--muted-foreground)]">Purchases / CPA</div>
-              <div class="text-base font-semibold mt-0.5 tabular-nums">${p.purchases} (${p.cpa} SAR)</div>
-            </div>
+            ${[["Spend", money(p.spend, cur)], ["Sales", money(p.sales, cur)], ["ROAS", Number(p.roas).toFixed(2) + "x"], ["Purchases / CPA", `${p.purchases} (${p.cpa} ${cur})`]].map(([l, v]) =>
+              `<div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]"><div class="text-xs text-[var(--muted-foreground)]">${l}</div><div class="text-base font-semibold mt-0.5 tabular-nums">${esc(v)}</div></div>`).join("")}
           </div>
-
-          <!-- Funnel Step Bar -->
           <div class="space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Funnel Conversion Flow</div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Clicks → LPV: <strong>78%</strong></div>
-              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">LPV → ATC: <strong>16.8%</strong></div>
-              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">ATC → Checkout: <strong>48%</strong></div>
-              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Checkout → Purchase: <strong>56%</strong></div>
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Delivery Funnel</div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Impressions: <strong>${Number(p.impressions).toLocaleString()}</strong></div>
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">CPM: <strong>${esc(p.cpm)} ${cur}</strong></div>
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">${platId === "snap" ? "Swipes" : "Clicks"}: <strong>${Number(p.clicks).toLocaleString()}</strong></div>
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">CTR: <strong>${esc(p.ctr)}</strong></div>
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Click → Purchase: <strong>${esc(p.cvr)}</strong></div>
             </div>
           </div>
-
-          <!-- Campaigns Table -->
           <div class="space-y-1.5">
-            <div class="text-xs font-semibold">Campaigns (click any row to inspect actions; hover name for Spend &amp; Sales Share)</div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)]">
-                    <th class="py-2 pr-3">Campaign</th>
-                    <th class="py-2 px-3">Spend</th>
-                    <th class="py-2 px-3">Sales</th>
-                    <th class="py-2 px-3">ROAS</th>
-                    <th class="py-2 px-3">CPA</th>
-                    <th class="py-2 pl-3">Advisor Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${camps.map(c => {
-                    const isSel = sel.name === c.name;
-                    return `
-                    <tr onclick="selectCampaign('${c.name}')" class="cursor-pointer border-b border-[var(--card-border)] last:border-0 transition ${isSel ? 'bg-[var(--primary)]/10' : 'hover:bg-[var(--secondary)]/50'}">
-                      <td class="py-2.5 pr-3 font-semibold">
-                        <div class="share-hover">
-                          <span class="underline decoration-dotted underline-offset-4">${isSel ? '▾ ' : '▸ '}${c.name}</span>
-                          <div class="share-tip">
-                            <div class="font-bold text-[var(--warning)] mb-1">Account Share (${c.platform})</div>
-                            <div>Spend Share: <strong>${c.spendShare}</strong></div>
-                            <div>Sales Share: <strong>${c.salesShare}</strong></div>
-                          </div>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-3 tabular-nums">${c.spend.toLocaleString()} SAR</td>
-                      <td class="py-2.5 px-3 tabular-nums">${c.sales.toLocaleString()} SAR</td>
-                      <td class="py-2.5 px-3 tabular-nums font-semibold">${c.roas.toFixed(2)}x</td>
-                      <td class="py-2.5 px-3 tabular-nums">${c.cpa} SAR</td>
-                      <td class="py-2.5 pl-3"><span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">${c.action}</span></td>
-                    </tr>
-                  `}).join("")}
-                </tbody>
-              </table>
-            </div>
+            <div class="text-xs font-semibold">Campaigns (click a row for its action; hover the name for Spend &amp; Sales Share)</div>
+            <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)]"><th class="py-2 pr-3">Campaign</th><th class="py-2 px-3">Spend</th><th class="py-2 px-3">Sales</th><th class="py-2 px-3">ROAS</th><th class="py-2 px-3">CPA</th><th class="py-2 pl-3">Advisor Action</th></tr></thead>
+              <tbody>${camps.map((c, i) => `
+                <tr data-camp="${i}" class="cursor-pointer border-b border-[var(--card-border)] last:border-0 ${i === selIdx ? "bg-[var(--primary)]/10" : "hover:bg-[var(--secondary)]/50"}">
+                  <td class="py-2.5 pr-3 font-semibold">${shareHover((i === selIdx ? "▾ " : "▸ ") + c.name, c.platform, c.spendShare, c.salesShare, "font-semibold")}</td>
+                  <td class="py-2.5 px-3 tabular-nums">${money(c.spend, cur)}</td><td class="py-2.5 px-3 tabular-nums">${money(c.sales, cur)}</td>
+                  <td class="py-2.5 px-3 tabular-nums font-semibold">${Number(c.roas).toFixed(2)}x</td><td class="py-2.5 px-3 tabular-nums">${esc(c.cpa)} ${cur}</td>
+                  <td class="py-2.5 pl-3"><span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">${esc(c.action)}</span></td>
+                </tr>`).join("")}</tbody>
+            </table></div>
           </div>
-
-          <!-- 1. Performance Analysis by Campaign (Scaling Check) -->
           <div class="pt-4 border-t border-[var(--card-border)] space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-bold">Performance Analysis by Campaign (Scaling Check)</h3>
-                <p class="text-xs text-[var(--muted-foreground)]">Week-over-week spend moves vs. extra sales &amp; marginal ROAS</p>
-              </div>
+              <div><h3 class="text-sm font-bold">Scaling Check by Campaign</h3><p class="text-xs text-[var(--muted-foreground)]">Spend change vs. the extra sales it bought (marginal ROAS)</p></div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Last 7d vs Prev 7d</span>
             </div>
-
-            <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]">
-              <table class="w-full text-left border-collapse text-xs min-w-[760px]">
-                <thead class="bg-[var(--background)] border-b border-[var(--card-border)]">
-                  <tr>
-                    <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[28%]">Where (Campaign)</th>
-                    <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[24%]">Spend Move (WoW)</th>
-                    <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[28%]">What It Bought (mROAS)</th>
-                    <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[20%]">Verdict</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${camps.map(c => {
-                    const diff = c.scaling.now - c.scaling.prev;
-                    const pct = Math.round((diff / Math.max(1, c.scaling.prev)) * 100);
-                    return `
-                      <tr class="border-b border-[var(--card-border)] last:border-0 align-top">
-                        <td class="py-3 px-3 space-y-1.5">
-                          <div class="share-hover block">
-                            <div class="text-sm font-bold break-words underline decoration-dotted underline-offset-4 cursor-help">${c.name}</div>
-                            <div class="share-tip">
-                              <div class="font-bold text-[var(--warning)] mb-1">Account Share (Campaign)</div>
-                              <div>Spend Share: <strong>${c.spendShare}</strong></div>
-                              <div>Sales Share: <strong>${c.salesShare}</strong></div>
-                            </div>
-                          </div>
-                          <a href="${p.urlBase}" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-[var(--link)] hover:underline">Open Campaign ↗</a>
-                        </td>
-                        <td class="py-3 px-3 space-y-1 tabular-nums">
-                          <div class="text-sm font-bold">${c.scaling.prev.toLocaleString()} → ${c.scaling.now.toLocaleString()} SAR</div>
-                          <span class="px-1.5 py-0.5 rounded font-semibold ${diff >= 0 ? 'bg-[var(--success)]/15 text-[var(--success)]' : 'bg-[var(--warning)]/15 text-[var(--warning)]'}">${diff >= 0 ? '+' : ''}${diff.toLocaleString()} SAR (${pct >= 0 ? '+' : ''}${pct}%)</span>
-                        </td>
-                        <td class="py-3 px-3 space-y-1 tabular-nums">
-                          <div class="text-sm font-bold">${c.scaling.extraSales >= 0 ? '+' : ''}${c.scaling.extraSales.toLocaleString()} SAR extra sales</div>
-                          <div class="text-xs text-[var(--muted-foreground)]">mROAS: <strong class="text-[var(--foreground)]">${c.scaling.mroas}x</strong> vs ${d.targetRoas.toFixed(2)} Target</div>
-                        </td>
-                        <td class="py-3 px-3">
-                          <span class="inline-block px-2 py-0.5 rounded font-bold ${badgeClass(c.scaling.tone)}">${c.scaling.verdict}</span>
-                        </td>
-                      </tr>
-                    `;
-                  }).join("")}
-                </tbody>
-              </table>
-            </div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]"><table class="w-full text-left border-collapse text-xs min-w-[760px]">
+              <thead class="bg-[var(--background)] border-b border-[var(--card-border)]"><tr>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[30%]">Where (Campaign)</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[24%]">Spend Move</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[26%]">What It Bought (mROAS)</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[20%]">Verdict</th></tr></thead>
+              <tbody>${camps.map((c) => {
+                const s = c.scaling, diff = s.now - s.prev, pc = s.prev > 0 ? Math.round((diff / s.prev) * 100) : null;
+                return `<tr class="border-b border-[var(--card-border)] last:border-0 align-top">
+                  <td class="py-3 px-3 space-y-1.5">${shareHover(c.name, "Campaign", c.spendShare, c.salesShare)}<a href="${esc(c.drilldown[0].url)}" target="_blank" rel="noopener noreferrer" class="ml-2 text-xs font-medium text-[var(--link)] hover:underline">Open Campaign ↗</a></td>
+                  <td class="py-3 px-3 space-y-1 tabular-nums"><div class="text-sm font-bold">${s.prev.toLocaleString()} → ${s.now.toLocaleString()} ${cur}</div><span class="px-1.5 py-0.5 rounded font-semibold ${diff >= 0 ? "bg-[var(--success)]/15 text-[var(--success)]" : "bg-[var(--warning)]/15 text-[var(--warning)]"}">${diff >= 0 ? "+" : ""}${diff.toLocaleString()} ${cur}${pc === null ? "" : ` (${pc >= 0 ? "+" : ""}${pc}%)`}</span></td>
+                  <td class="py-3 px-3 space-y-1 tabular-nums"><div class="text-sm font-bold">${s.extraSales >= 0 ? "+" : ""}${s.extraSales.toLocaleString()} ${cur} sales</div><div class="text-xs text-[var(--muted-foreground)]">mROAS: <strong class="text-[var(--foreground)]">${esc(s.mroas)}${s.mroas === "—" ? "" : "x"}</strong> vs ${d.targetRoas.toFixed(2)} target</div></td>
+                  <td class="py-3 px-3"><span class="inline-block px-2 py-0.5 rounded font-bold ${badgeClass(s.tone)}">${esc(s.verdict)}</span></td></tr>`;
+              }).join("")}</tbody>
+            </table></div>
           </div>
-
-          <!-- 2. Actions & Recommendations Table (Campaign -> Ad Set -> Ad) -->
           <div class="pt-4 border-t border-[var(--card-border)] space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-bold">Actions &amp; Recommendations for: ${sel.name}</h3>
-                <p class="text-xs text-[var(--muted-foreground)]">Saved automatically across refreshes • Hover any entity for Spend &amp; Sales Share</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-1 text-xs">
-                ${[["all","All"],["pending","Pending Only"],["scale","Scale"],["cut","Cut"],["creatives","Creatives"]].map(([fk, fl]) => `
-                  <button onclick="setActionFilter('${fk}')" class="px-2.5 py-1 rounded border border-[var(--card-border)] ${state.actionFilter === fk ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'hover:bg-[var(--secondary)]'}">${fl}</button>
-                `).join("")}
-              </div>
+              <div><h3 class="text-sm font-bold">Actions for: ${esc(sel.name)}</h3><p class="text-xs text-[var(--muted-foreground)]">Status is shared with the whole team in real time</p></div>
+              <div class="flex flex-wrap items-center gap-1 text-xs">${filterButtons()}</div>
             </div>
-
-            <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]">
-              <table class="w-full text-left border-collapse text-xs min-w-[820px]">
-                <thead class="bg-[var(--background)] border-b border-[var(--card-border)]">
-                  <tr>
-                    <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[28%]">Where (Campaign → Ad Set → Ad)</th>
-                    <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[27%]">What Happened</th>
-                    <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[25%]">Action to Do</th>
-                    <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[20%]">Note &amp; Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${filteredRows.length === 0 ? `<tr><td colspan="4" class="py-6 px-3 text-center text-[var(--muted-foreground)]">No recommendations match this filter.</td></tr>` : ["Campaign", "Ad Set", "Ad"].map(lvl => {
-                    const groupRows = filteredRows.filter(r => r.level === lvl);
-                    if (!groupRows.length) return "";
-                    const indent = lvl === "Campaign" ? "" : (lvl === "Ad Set" ? "pl-3 border-l-2 border-[var(--card-border)]" : "pl-6 border-l-2 border-[var(--primary)]/40");
-                    const prefix = lvl === "Campaign" ? "" : "↳ ";
-                    return `
-                      <tr class="bg-[var(--background)]/60 border-b border-[var(--card-border)]">
-                        <td colspan="4" class="py-1.5 px-3 text-xs font-bold uppercase tracking-wider text-[var(--warning)]">
-                          ${lvl === "Campaign" ? "1. Campaign Level" : (lvl === "Ad Set" ? "2. Ad Set Level" : "3. Ad Level")}
-                        </td>
-                      </tr>
-                      ${groupRows.map(r => {
-                        const cur = state.todoState[r.id] || r.state;
-                        const isDone = cur === "done";
-                        const isRej = cur === "rejected";
-                        return `
-                          <tr class="border-b border-[var(--card-border)] last:border-0 align-top ${isDone || isRej ? 'opacity-55' : ''}">
-                            <td class="py-3 px-3">
-                              <div class="space-y-2 ${indent}">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                  <span class="px-2 py-0.5 rounded font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${r.level}</span>
-                                  <span class="px-2 py-0.5 rounded font-bold ${badgeClass(r.tone)}">${r.badge}</span>
-                                </div>
-                                <div class="share-hover block">
-                                  <div class="text-sm font-bold leading-snug break-words underline decoration-dotted underline-offset-4 cursor-help">${prefix}${r.entity}</div>
-                                  <div class="share-tip">
-                                    <div class="font-bold text-[var(--warning)] mb-1">Account Share (${r.level})</div>
-                                    <div>Spend Share: <strong>${r.spendShare}</strong></div>
-                                    <div>Sales Share: <strong>${r.salesShare}</strong></div>
-                                  </div>
-                                </div>
-                                <div>
-                                  <a href="${r.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium text-[var(--link)] hover:underline">${r.urlLabel}</a>
-                                </div>
-                                ${r.creative ? creativeThumbHtml(r.creative.title, r.creative.format, r.creative.metric) : ""}
-                              </div>
-                            </td>
-                            <td class="py-3 px-3 space-y-1.5">
-                              <div class="flex flex-wrap gap-1">
-                                ${r.stats.map(s => `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] font-semibold font-mono tabular-nums">${s}</span>`).join("")}
-                              </div>
-                              <p class="text-sm leading-snug">${r.happened}</p>
-                            </td>
-                            <td class="py-3 px-3">
-                              <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-sm font-bold leading-snug">${r.action}</div>
-                            </td>
-                            <td class="py-3 px-3 space-y-2">
-                              <div class="text-xs leading-relaxed text-[var(--muted-foreground)]">${r.note}</div>
-                              <div class="flex flex-wrap items-center gap-1">
-                                <button onclick="setTodo('${r.id}', 'open')" class="px-2 py-1 rounded border border-[var(--card-border)] ${cur === 'open' ? 'bg-[var(--warning)] text-black font-semibold' : 'hover:bg-[var(--secondary)]'}">Pending</button>
-                                <button onclick="setTodo('${r.id}', 'done')" class="px-2 py-1 rounded border border-[var(--card-border)] ${isDone ? 'bg-[var(--success)] text-white font-semibold' : 'hover:bg-[var(--secondary)]'}">${isDone ? 'Done ✓' : 'Done'}</button>
-                                <button onclick="setTodo('${r.id}', 'rejected')" class="px-2 py-1 rounded border border-[var(--card-border)] ${isRej ? 'bg-[var(--error)] text-white font-semibold' : 'hover:bg-[var(--secondary)]'}">${isRej ? 'Rejected' : 'Reject'}</button>
-                              </div>
-                            </td>
-                          </tr>
-                        `;
-                      }).join("")}
-                    `;
-                  }).join("")}
-                </tbody>
-              </table>
-            </div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]"><table class="w-full text-left border-collapse text-xs min-w-[820px]">
+              <thead class="bg-[var(--background)] border-b border-[var(--card-border)]"><tr>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[28%]">Where</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[27%]">What Happened</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[25%]">Action to Do</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[20%]">Note &amp; Status</th></tr></thead>
+              <tbody>${rows.length === 0 ? `<tr><td colspan="4" class="py-6 px-3 text-center text-[var(--muted-foreground)]">No recommendations match this filter.</td></tr>` : rows.map((r, i) => {
+                const st = todoState(r);
+                return `<tr class="border-b border-[var(--card-border)] last:border-0 align-top ${st !== "open" ? "opacity-55" : ""}">
+                  <td class="py-3 px-3 space-y-2"><div class="flex flex-wrap items-center gap-1.5"><span class="px-2 py-0.5 rounded font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${esc(r.level)}</span><span class="px-2 py-0.5 rounded font-bold ${badgeClass(r.tone)}">${esc(r.badge)}</span></div>
+                    ${shareHover(r.entity, r.level, r.spendShare, r.salesShare)}<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" class="ml-2 text-xs font-medium text-[var(--link)] hover:underline">${esc(r.urlLabel)}</a></td>
+                  <td class="py-3 px-3 space-y-1.5"><div class="flex flex-wrap gap-1">${r.stats.map((s) => `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] font-semibold font-mono tabular-nums">${esc(s)}</span>`).join("")}</div><p class="text-sm">${esc(r.happened)}</p></td>
+                  <td class="py-3 px-3"><div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-sm font-bold">${esc(r.action)}</div></td>
+                  <td class="py-3 px-3 space-y-2"><div class="text-xs text-[var(--muted-foreground)]">${esc(r.note)}</div>${todoButtons(r, i, "plat")}</td></tr>`;
+              }).join("")}</tbody>
+            </table></div>
           </div>
-
-          <!-- 3. Team Leader Action Audit & History -->
           <div class="pt-4 border-t border-[var(--card-border)] space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-bold">Team Leader Action Audit &amp; History (${p.name})</h3>
-                <p class="text-xs text-[var(--muted-foreground)]">Saved across refreshes • Tomorrow's sync verifies if Done actions were applied in the ad account</p>
-              </div>
-              <div class="flex items-center gap-1 text-xs">
-                <button onclick="setAuditWindow('today')" class="px-2.5 py-1 rounded border border-[var(--card-border)] ${state.auditWindow === 'today' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'hover:bg-[var(--secondary)]'}">Today</button>
-                <button onclick="setAuditWindow('yesterday')" class="px-2.5 py-1 rounded border border-[var(--card-border)] ${state.auditWindow === 'yesterday' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'hover:bg-[var(--secondary)]'}">Yesterday</button>
-                <button onclick="setAuditWindow('7d')" class="px-2.5 py-1 rounded border border-[var(--card-border)] ${state.auditWindow === '7d' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'hover:bg-[var(--secondary)]'}">Last 7 Days</button>
-              </div>
+              <div><h3 class="text-sm font-bold">Team Leader Audit (${esc(p.name)})</h3><p class="text-xs text-[var(--muted-foreground)]">Every status change by the team, with who made it</p></div>
+              <div class="flex items-center gap-1 text-xs">${[["today", "Today"], ["yesterday", "Yesterday"], ["7d", "Last 7 Days"]].map(([w, l]) => `<button data-audit="${w}" class="px-2.5 py-1 rounded border border-[var(--card-border)] ${state.auditWindow === w ? "bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold" : "hover:bg-[var(--secondary)]"}">${l}</button>`).join("")}</div>
             </div>
-
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-              <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)]">
-                <div class="text-[var(--muted-foreground)]">Total Actions (7d)</div>
-                <div class="text-base font-bold mt-0.5 tabular-nums">${total}</div>
-              </div>
-              <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)]">
-                <div class="text-[var(--success)]">Done</div>
-                <div class="text-base font-bold mt-0.5 tabular-nums">${doneCount}</div>
-              </div>
-              <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)]">
-                <div class="text-[var(--warning)]">Pending</div>
-                <div class="text-base font-bold mt-0.5 tabular-nums">${pendCount}</div>
-              </div>
-              <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)]">
-                <div class="text-[var(--error)]">Rejected / Ignored</div>
-                <div class="text-base font-bold mt-0.5 tabular-nums">${rejCount}</div>
-              </div>
-              <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)] col-span-2 sm:col-span-1">
-                <div class="text-[var(--muted-foreground)]">Execution Rate</div>
-                <div class="text-base font-bold mt-0.5 tabular-nums">${execRate}%</div>
-              </div>
+              ${[["Actions touched (7d)", lv.length, "muted-foreground"], ["Done", doneCount, "success"], ["Pending", pendCount, "warning"], ["Rejected", rejCount, "error"], ["Execution Rate", execRate + "%", "muted-foreground"]].map(([l, v, c]) =>
+                `<div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--${c})]">${l}</div><div class="text-base font-bold mt-0.5 tabular-nums">${v}</div></div>`).join("")}
             </div>
-
-            <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]">
-              <table class="w-full text-left border-collapse text-xs min-w-[720px]">
-                <thead class="bg-[var(--background)] border-b border-[var(--card-border)]">
-                  <tr>
-                    <th class="py-2 px-3 font-bold uppercase tracking-wider text-[var(--warning)]">Time</th>
-                    <th class="py-2 px-3 font-bold uppercase tracking-wider text-[var(--warning)]">Where</th>
-                    <th class="py-2 px-3 font-bold uppercase tracking-wider text-[var(--warning)]">Action</th>
-                    <th class="py-2 px-3 font-bold uppercase tracking-wider text-[var(--warning)]">Status</th>
-                    <th class="py-2 px-3 font-bold uppercase tracking-wider text-[var(--warning)]">Ad Account Check</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${filteredHistory.map(h => `
-                    <tr class="border-b border-[var(--card-border)] last:border-0">
-                      <td class="py-2.5 px-3 text-[var(--muted-foreground)] whitespace-nowrap">${h.time}</td>
-                      <td class="py-2.5 px-3 font-semibold">${h.where}</td>
-                      <td class="py-2.5 px-3">${h.action}</td>
-                      <td class="py-2.5 px-3">
-                        <span class="px-2 py-0.5 rounded font-semibold ${h.status === 'done' ? badgeClass('success') : (h.status === 'rejected' ? badgeClass('error') : badgeClass('warning'))}">
-                          ${h.status === 'done' ? 'Done ✓' : (h.status === 'rejected' ? 'Rejected' : 'Pending')}
-                        </span>
-                      </td>
-                      <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${h.verified}</td>
-                    </tr>
-                  `).join("")}
-                </tbody>
-              </table>
-            </div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]"><table class="w-full text-left border-collapse text-xs min-w-[720px]">
+              <thead class="bg-[var(--background)] border-b border-[var(--card-border)]"><tr>${["Time", "Where", "Action", "Status", "By"].map((h) => `<th class="py-2 px-3 font-bold uppercase tracking-wider text-[var(--warning)]">${h}</th>`).join("")}</tr></thead>
+              <tbody>${hist.length === 0 ? `<tr><td colspan="5" class="py-6 px-3 text-center text-[var(--muted-foreground)]">No actions recorded in this window.</td></tr>` : hist.map((h) => `
+                <tr class="border-b border-[var(--card-border)] last:border-0">
+                  <td class="py-2.5 px-3 text-[var(--muted-foreground)] whitespace-nowrap">${new Date(h.created_at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td class="py-2.5 px-3 font-semibold">${esc(h.entity)}</td><td class="py-2.5 px-3">${esc(h.action)}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded font-semibold ${h.status === "done" ? badgeClass("success") : h.status === "rejected" ? badgeClass("error") : badgeClass("warning")}">${h.status === "done" ? "Done ✓" : h.status === "rejected" ? "Rejected" : "Pending"}</span></td>
+                  <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${esc(h.actor)}</td></tr>`).join("")}</tbody>
+            </table></div>
           </div>
-        </section>
-      `;
+        </section>`;
     }
 
-    function getAllTriageItems() {
-      if (state.triageLive && state.triageLive.items && state.triageLive.items.length) {
-        return state.triageLive.items;
-      }
-      const items = [];
-      Object.keys(CLIENT_PROFILES).forEach(ck => {
-        const cd = buildClientData(ck, state.period, state.customTargets);
-        cd.platforms.forEach(p => {
-          const cmp = (cd.campaignsByPlat[p.id] || [])[0];
-          if (cmp && cmp.drilldown) {
-            cmp.drilldown.forEach(r => {
-              items.push({ ...r, clientKey: ck, clientName: cd.name, platId: p.id, platName: p.name, campName: cmp.name });
-            });
-          }
-        });
-      });
-      return items;
-    }
-
-    function renderTriage() {
-      const all = getAllTriageItems();
-      const filtered = all.filter(r => {
-        const cur = state.todoState[r.id] || r.state;
-        if (state.actionFilter === "all") return true;
-        if (state.actionFilter === "pending") return cur === "open";
-        return r.category === state.actionFilter;
-      });
-      const pendingCount = all.filter(r => (state.todoState[r.id] || r.state) === "open").length;
-      const cutCount = all.filter(r => r.category === "cut").length;
-      const scaleCount = all.filter(r => r.category === "scale").length;
-      const creativeCount = all.filter(r => r.category === "creatives").length;
-
+    function renderTriage(t) {
+      const all = t.items || [];
+      const rows = filterRows(all);
+      visibleRows.triage = rows.slice(0, 40);
+      const pending = all.filter((r) => todoState(r) === "open").length;
+      const count = (c) => all.filter((r) => r.category === c).length;
       return `
+        ${errorsBanner(t.errors)}
         <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-base font-bold">🌅 Morning Triage — All Clients Priority Queue</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Review and act on the most urgent recommendations across every client from one screen</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-1 text-xs">
-              ${[["all","All"],["pending","Pending Only"],["scale","Scale"],["cut","Cut"],["creatives","Creatives"]].map(([fk, fl]) => `
-                <button onclick="setActionFilter('${fk}')" class="px-2.5 py-1 rounded border border-[var(--card-border)] ${state.actionFilter === fk ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'hover:bg-[var(--secondary)]'}">${fl}</button>
-              `).join("")}
-            </div>
+            <div><h2 class="text-base font-bold">🌅 Morning Triage — All Clients</h2><p class="text-xs text-[var(--muted-foreground)]">Top 3 campaigns by spend for every client and platform • cuts first</p></div>
+            <div class="flex flex-wrap items-center gap-1 text-xs">${filterButtons()}</div>
           </div>
-
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div class="p-3 rounded bg-[var(--background)] border border-[var(--card-border)]">
-              <div class="text-[var(--warning)]">Pending Actions</div>
-              <div class="text-lg font-bold mt-0.5 tabular-nums">${pendingCount}</div>
-            </div>
-            <div class="p-3 rounded bg-[var(--background)] border border-[var(--card-border)]">
-              <div class="text-[var(--error)]">Urgent Cuts</div>
-              <div class="text-lg font-bold mt-0.5 tabular-nums">${cutCount}</div>
-            </div>
-            <div class="p-3 rounded bg-[var(--background)] border border-[var(--card-border)]">
-              <div class="text-[var(--success)]">Scale Opportunities</div>
-              <div class="text-lg font-bold mt-0.5 tabular-nums">${scaleCount}</div>
-            </div>
-            <div class="p-3 rounded bg-[var(--background)] border border-[var(--card-border)]">
-              <div class="text-[var(--muted-foreground)]">Creative Refreshes</div>
-              <div class="text-lg font-bold mt-0.5 tabular-nums">${creativeCount}</div>
-            </div>
+            ${[["Pending Actions", pending, "warning"], ["Urgent Cuts", count("cut"), "error"], ["Scale Opportunities", count("scale"), "success"], ["Monitor", count("monitor"), "muted-foreground"]].map(([l, v, c]) =>
+              `<div class="p-3 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--${c})]">${l}</div><div class="text-lg font-bold mt-0.5 tabular-nums">${v}</div></div>`).join("")}
           </div>
-
-          <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]">
-            <table class="w-full text-left border-collapse text-xs min-w-[840px]">
-              <thead class="bg-[var(--background)] border-b border-[var(--card-border)]">
-                <tr>
-                  <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[28%]">Where (Client • Platform • Entity)</th>
-                  <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[27%]">What Happened</th>
-                  <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[25%]">Action to Do</th>
-                  <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[20%]">Note &amp; Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${filtered.slice(0, 24).map(r => {
-                  const cur = state.todoState[r.id] || r.state;
-                  const isDone = cur === "done";
-                  const isRej = cur === "rejected";
-                  return `
-                    <tr class="border-b border-[var(--card-border)] last:border-0 align-top ${isDone || isRej ? 'opacity-55' : ''}">
-                      <td class="py-3 px-3 space-y-2">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <button onclick="openClientPlat('${r.clientKey}', '${r.platId}', '${r.campName}')" class="px-2 py-0.5 rounded font-bold bg-[var(--primary)]/15 text-[var(--primary)] hover:underline">${r.clientName}</button>
-                          <span class="px-2 py-0.5 rounded font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${r.platName} • ${r.level}</span>
-                          <span class="px-2 py-0.5 rounded font-bold ${badgeClass(r.tone)}">${r.badge}</span>
-                        </div>
-                        <div class="share-hover block">
-                          <div class="text-sm font-bold leading-snug break-words underline decoration-dotted underline-offset-4 cursor-help">${r.entity}</div>
-                          <div class="share-tip">
-                            <div class="font-bold text-[var(--warning)] mb-1">Account Share (${r.level})</div>
-                            <div>Spend Share: <strong>${r.spendShare}</strong></div>
-                            <div>Sales Share: <strong>${r.salesShare}</strong></div>
-                          </div>
-                        </div>
-                        <a href="${r.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium text-[var(--link)] hover:underline">${r.urlLabel}</a>
-                        ${r.creative ? creativeThumbHtml(r.creative.title, r.creative.format, r.creative.metric) : ""}
-                      </td>
-                      <td class="py-3 px-3 space-y-1.5">
-                        <div class="flex flex-wrap gap-1">
-                          ${r.stats.map(s => `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] font-semibold font-mono tabular-nums">${s}</span>`).join("")}
-                        </div>
-                        <p class="text-sm leading-snug">${r.happened}</p>
-                      </td>
-                      <td class="py-3 px-3">
-                        <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-sm font-bold leading-snug">${r.action}</div>
-                      </td>
-                      <td class="py-3 px-3 space-y-2">
-                        <div class="text-xs leading-relaxed text-[var(--muted-foreground)]">${r.note}</div>
-                        <div class="flex flex-wrap items-center gap-1">
-                          <button onclick="setTodo('${r.id}', 'open')" class="px-2 py-1 rounded border border-[var(--card-border)] ${cur === 'open' ? 'bg-[var(--warning)] text-black font-semibold' : 'hover:bg-[var(--secondary)]'}">Pending</button>
-                          <button onclick="setTodo('${r.id}', 'done')" class="px-2 py-1 rounded border border-[var(--card-border)] ${isDone ? 'bg-[var(--success)] text-white font-semibold' : 'hover:bg-[var(--secondary)]'}">${isDone ? 'Done ✓' : 'Done'}</button>
-                          <button onclick="setTodo('${r.id}', 'rejected')" class="px-2 py-1 rounded border border-[var(--card-border)] ${isRej ? 'bg-[var(--error)] text-white font-semibold' : 'hover:bg-[var(--secondary)]'}">${isRej ? 'Rejected' : 'Reject'}</button>
-                        </div>
-                      </td>
-                    </tr>
-                  `;
-                }).join("")}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      `;
+          <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]"><table class="w-full text-left border-collapse text-xs min-w-[840px]">
+            <thead class="bg-[var(--background)] border-b border-[var(--card-border)]"><tr>
+              <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[28%]">Where (Client • Platform • Campaign)</th>
+              <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[27%]">What Happened</th>
+              <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[25%]">Action to Do</th>
+              <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[20%]">Note &amp; Status</th></tr></thead>
+            <tbody>${visibleRows.triage.length === 0 ? `<tr><td colspan="4" class="py-6 px-3 text-center text-[var(--muted-foreground)]">Nothing here.</td></tr>` : visibleRows.triage.map((r, i) => {
+              const st = todoState(r);
+              return `<tr class="border-b border-[var(--card-border)] last:border-0 align-top ${st !== "open" ? "opacity-55" : ""}">
+                <td class="py-3 px-3 space-y-2"><div class="flex flex-wrap items-center gap-1.5">
+                  <button data-open="${i}" class="px-2 py-0.5 rounded font-bold bg-[var(--primary)]/15 text-[var(--primary)] hover:underline">${esc(r.clientName)}</button>
+                  <span class="px-2 py-0.5 rounded font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${esc(r.platName)}</span>
+                  <span class="px-2 py-0.5 rounded font-bold ${badgeClass(r.tone)}">${esc(r.badge)}</span></div>
+                  ${shareHover(r.entity, r.level, r.spendShare, r.salesShare)}<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" class="ml-2 text-xs font-medium text-[var(--link)] hover:underline">${esc(r.urlLabel)}</a></td>
+                <td class="py-3 px-3 space-y-1.5"><div class="flex flex-wrap gap-1">${r.stats.map((s) => `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] font-semibold font-mono tabular-nums">${esc(s)}</span>`).join("")}</div><p class="text-sm">${esc(r.happened)}</p></td>
+                <td class="py-3 px-3"><div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-sm font-bold">${esc(r.action)}</div></td>
+                <td class="py-3 px-3 space-y-2"><div class="text-xs text-[var(--muted-foreground)]">${esc(r.note)}</div>${todoButtons(r, i, "triage")}</td></tr>`;
+            }).join("")}</tbody>
+          </table></div>
+          ${rows.length > 40 ? `<p class="text-xs text-[var(--muted-foreground)]">Showing 40 of ${rows.length}. Use the filters to narrow down.</p>` : ""}
+        </section>`;
     }
 
     function renderTargets() {
-      const savedCfg = loadJSON(FB_CONFIG_KEY, null);
-      const cfgText = savedCfg ? JSON.stringify(savedCfg, null, 2) : JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+      const edit = canEditTargets(), admin = state.role === "admin";
       return `
         <div class="space-y-4">
           <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-4">
-            <div>
-              <h2 class="text-base font-semibold">Client Targets &amp; Settings (${fbConnected ? 'Synced with Firebase' : 'Local Mode'})</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Edit any client's monthly Target Sales (SAR) or Target ROAS and switch back to Overview to see live pacing update.</p>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="border-b border-[var(--card-border)] text-[var(--warning)] uppercase tracking-wider">
-                    <th class="py-2 pr-3">Client</th>
-                    <th class="py-2 px-3">Target Sales (SAR)</th>
-                    <th class="py-2 px-3">Target ROAS</th>
-                    <th class="py-2 px-3">Connected Platforms</th>
-                    <th class="py-2 pl-3">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${Object.keys(CLIENT_PROFILES).map(k => {
-                    const base = CLIENT_PROFILES[k];
-                    const curSales = (state.customTargets[k] && state.customTargets[k].sales) || base.targetSales;
-                    const curRoas = (state.customTargets[k] && state.customTargets[k].roas) || base.targetRoas;
-                    return `
-                      <tr class="border-b border-[var(--card-border)] last:border-0">
-                        <td class="py-2.5 pr-3 font-semibold">${base.name}</td>
-                        <td class="py-2.5 px-3"><input id="ts_${k}" type="number" value="${curSales}" class="w-28 px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)]" /></td>
-                        <td class="py-2.5 px-3"><input id="tr_${k}" type="number" step="0.1" value="${curRoas}" class="w-20 px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)]" /></td>
-                        <td class="py-2.5 px-3 text-[var(--muted-foreground)]">Meta, TikTok, Snap, Google</td>
-                        <td class="py-2.5 pl-3"><button onclick="saveTarget('${k}')" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Save</button></td>
-                      </tr>
-                    `;
-                  }).join("")}
-                </tbody>
-              </table>
-            </div>
+            <div><h2 class="text-base font-semibold">Client Targets</h2><p class="text-xs text-[var(--muted-foreground)]">${edit ? "Saved to Supabase and updated for the whole team instantly." : "Only team leaders and admins can change targets."}</p></div>
+            <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="border-b border-[var(--card-border)] text-[var(--warning)] uppercase tracking-wider"><th class="py-2 pr-3">Client</th><th class="py-2 px-3">Monthly Sales Target</th><th class="py-2 px-3">Target ROAS</th><th class="py-2 px-3">Linked Platforms</th><th class="py-2 pl-3"></th></tr></thead>
+              <tbody>${state.clients.map((c, i) => `
+                <tr class="border-b border-[var(--card-border)] last:border-0">
+                  <td class="py-2.5 pr-3 font-semibold">${esc(c.name)}</td>
+                  <td class="py-2.5 px-3"><input id="ts_${i}" type="number" min="0" value="${c.targetSales}" ${edit ? "" : "disabled"} class="w-28 px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)]" /></td>
+                  <td class="py-2.5 px-3"><input id="tr_${i}" type="number" min="0" step="0.1" value="${c.targetRoas}" ${edit ? "" : "disabled"} class="w-20 px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)]" /></td>
+                  <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${c.platforms.length ? c.platforms.map((p) => ({ meta: "Meta", tiktok: "TikTok", snap: "Snapchat", google: "Google" }[p])).join(", ") : '<span class="text-[var(--warning)]">none yet</span>'}</td>
+                  <td class="py-2.5 pl-3">${edit ? `<button data-save-target="${i}" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Save</button>` : ""}</td>
+                </tr>`).join("")}</tbody>
+            </table></div>
+            <p id="targetMsg" class="text-xs text-[var(--muted-foreground)]"></p>
           </section>
-
           <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-base font-semibold">Firebase Firestore Database Setup</h2>
-                <p class="text-xs text-[var(--muted-foreground)]">Paste your Firebase Web App config JSON below to sync To-Dos (Pending/Done/Reject) and Targets across the whole team in real time.</p>
-              </div>
-              <span class="px-2.5 py-1 rounded text-xs font-semibold ${fbConnected ? badgeClass('success') : badgeClass('warning')}">${fbConnected ? 'Connected ✓' : 'Not Connected'}</span>
-            </div>
-            <textarea id="fbConfigInput" rows="7" class="w-full p-2.5 rounded-md bg-[var(--background)] border border-[var(--card-border)] font-mono text-xs">${cfgText}</textarea>
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              <button onclick="saveFirebaseConfig()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Save &amp; Connect Firebase</button>
-              <button onclick="clearFirebaseConfig()" class="px-3 py-1.5 rounded border border-[var(--card-border)] hover:bg-[var(--secondary)]">Disconnect / Use Local Mode</button>
-              <span id="fbSaveMsg" class="text-[var(--muted-foreground)]"></span>
-            </div>
+            <div><h2 class="text-base font-semibold">Team</h2><p class="text-xs text-[var(--muted-foreground)]">Only these emails can sign in and see data. You are <strong>${esc(state.role)}</strong>.</p></div>
+            <table class="w-full text-left border-collapse text-xs"><tbody>${state.team.map((m) => `
+              <tr class="border-b border-[var(--card-border)] last:border-0"><td class="py-2 pr-3">${esc(m.email)}</td><td class="py-2 px-3">${esc(m.role)}</td>
+              <td class="py-2 pl-3 text-right">${admin && m.email !== state.user.email ? `<button data-remove-member="${esc(m.email)}" class="px-2 py-0.5 rounded border border-[var(--card-border)] hover:bg-[var(--secondary)]">Remove</button>` : ""}</td></tr>`).join("")}</tbody></table>
+            ${admin ? `<form id="addMemberForm" class="flex flex-wrap items-center gap-2 text-xs">
+              <input id="newMemberEmail" type="email" required placeholder="email@example.com" class="px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--card-border)] min-w-[220px]" />
+              <select id="newMemberRole" class="px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]"><option value="buyer">Media buyer</option><option value="leader">Team leader</option><option value="admin">Admin</option></select>
+              <button class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Add to team</button>
+              <span id="memberMsg" class="text-[var(--muted-foreground)]"></span></form>` : ""}
           </section>
-        </div>
-      `;
+        </div>`;
     }
 
+    let renderSeq = 0;
+    async function render(force = false) {
+      const el = document.getElementById("appContent");
+      const seq = ++renderSeq;
+      const tb = document.getElementById("triageBadge");
+      try {
+        if (state.tab === "targets") { el.innerHTML = renderTargets(); return; }
+        if (state.tab === "triage") {
+          if (force || !state.triage || state.triage.period !== state.period) el.innerHTML = loadingHtml("Loading all clients from Windsor… (first load can take a minute)");
+          const t = await loadTriage(force);
+          if (seq !== renderSeq) return;
+          tb.textContent = t.items.filter((r) => todoState(r) === "open").length || "";
+          el.innerHTML = renderTriage(t);
+          return;
+        }
+        if (!state.client) { el.innerHTML = errorHtml("No clients configured yet."); return; }
+        const ck = state.client + "_" + state.period;
+        if (force || !state.liveCache[ck]) el.innerHTML = loadingHtml("Loading from Windsor…");
+        const d = await loadClient(force);
+        if (seq !== renderSeq) return;
+        document.getElementById("freshness").textContent = `Windsor.ai data • loaded ${new Date(d.fetchedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} (cached up to 1h)`;
+        el.innerHTML = state.tab === "overview" ? renderOverview(d) : renderPlatform(d, state.tab);
+      } catch (e) {
+        if (seq === renderSeq) el.innerHTML = errorHtml(e.message);
+      }
+    }
+
+    // ---------- actions ----------
     function switchTab(tabId) {
       state.tab = tabId;
-      document.querySelectorAll(".tab-btn").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tabId ? "true" : "false"));
+      document.querySelectorAll(".tab-btn").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tabId ? "true" : "false"));
       render();
     }
-
-    function selectCampaign(name) { state.selectedCampaign = name; render(); }
-    function setAuditWindow(w) { state.auditWindow = w; render(); }
-    function setActionFilter(f) { state.actionFilter = f; render(); }
-    function openClientPlat(ck, pid, cname) {
-      state.client = ck;
-      state.selectedCampaign = cname;
-      document.getElementById("clientSelect").value = ck;
-      switchTab(pid);
+    async function setTodo(list, idx, status) {
+      const r = visibleRows[list][idx];
+      if (!r) return;
+      const clientKey = r.clientKey || state.client;
+      const platform = r.platId || state.tab;
+      const prev = state.todos[r.id];
+      state.todos[r.id] = { ...(prev || {}), item_id: r.id, status, updated_by: state.user.email };
+      render();
+      const { error } = await sb.from("todos").upsert({ item_id: r.id, status, client_key: clientKey, platform, entity: r.entity, action: r.action });
+      if (error) { state.todos[r.id] = prev; alert("Could not save: " + error.message); render(); return; }
+      await loadEvents(); render();
+    }
+    async function saveTarget(i) {
+      const c = state.clients[i];
+      const sales = Number(document.getElementById("ts_" + i).value), roas = Number(document.getElementById("tr_" + i).value);
+      const msg = document.getElementById("targetMsg");
+      const { error } = await sb.from("clients").update({ target_sales: sales, target_roas: roas }).eq("key", c.key);
+      if (error) { msg.textContent = "Could not save: " + error.message; return; }
+      c.targetSales = sales; c.targetRoas = roas; state.liveCache = {}; state.triage = null;
+      msg.textContent = `Saved ${c.name}.`;
     }
     function copySummary() {
-      const d = buildClientData(state.client, state.period, state.customTargets);
-      const lines = [
+      const d = state.liveCache[state.client + "_" + state.period];
+      if (!d) return;
+      const cur = curOf(d);
+      const text = [
         `📊 *${d.name} — Ads Summary (${state.period.toUpperCase()})*`,
-        `• Sales: ${d.kpis.sales} / ${d.targetSales.toLocaleString()} SAR (${d.kpis.pace})`,
-        `• Spend: ${d.kpis.spend} SAR | ROAS: ${d.kpis.roas} (Target ${d.targetRoas.toFixed(2)}x)`,
-        `• Purchases: ${d.kpis.purchases} | Avg CPA: ${d.kpis.cpa} SAR`,
-        ``,
-        `*Platform Breakdown:*`,
-        ...d.platforms.map(p => `- ${p.name}: ${p.spend.toLocaleString()} SAR → ${p.sales.toLocaleString()} SAR (${p.roas.toFixed(2)}x) [${p.status}]`)
-      ];
-      const text = lines.join("\n");
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).catch(() => {});
-      }
-      const btn = document.getElementById("copySummaryBtn");
-      const orig = btn.textContent;
+        `• Sales: ${d.kpis.sales} / ${d.targetSales.toLocaleString()} ${cur} (${d.kpis.pace})`,
+        `• Spend: ${d.kpis.spend} ${cur} | ROAS: ${d.kpis.roas} (Target ${d.targetRoas.toFixed(2)}x)`,
+        `• Purchases: ${d.kpis.purchases} | Avg CPA: ${d.kpis.cpa} ${cur}`,
+        ``, `*Platform Breakdown:*`,
+        ...d.platforms.filter((p) => p.connected && !p.error).map((p) => `- ${p.name}: ${money(p.spend, cur)} → ${money(p.sales, cur)} (${Number(p.roas).toFixed(2)}x) [${p.status}]`),
+      ].join("\n");
+      navigator.clipboard && navigator.clipboard.writeText(text).catch(() => {});
+      const btn = document.getElementById("copySummaryBtn"), orig = btn.textContent;
       btn.textContent = "✓ Copied for WhatsApp/Slack";
       setTimeout(() => { btn.textContent = orig; }, 2200);
     }
-    function setTodo(id, newState) {
-      state.todoState[id] = newState;
-      saveJSON(STORAGE_KEY, state.todoState);
-      if (fbConnected && db) {
-        db.collection("ads_advisor_todos").doc(id).set({
-          status: newState,
-          updatedAt: new Date().toISOString()
-        }, { merge: true }).catch(err => console.warn("Firestore todo write error:", err));
+
+    // One delegated click handler for everything rendered into #appContent
+    document.getElementById("appContent").addEventListener("click", async (e) => {
+      const t = e.target.closest("[data-todo],[data-filter],[data-audit],[data-camp],[data-open],[data-goto],[data-save-target],[data-remove-member]");
+      if (!t) return;
+      if (t.dataset.todo) { const [list, i, s] = t.dataset.todo.split(":"); return setTodo(list, Number(i), s); }
+      if (t.dataset.filter) { state.actionFilter = t.dataset.filter; return render(); }
+      if (t.dataset.audit) { state.auditWindow = t.dataset.audit; return render(); }
+      if (t.dataset.camp) { state.selectedCampaign = Number(t.dataset.camp); return render(); }
+      if (t.dataset.goto) return switchTab(t.dataset.goto);
+      if (t.dataset.saveTarget) return saveTarget(Number(t.dataset.saveTarget));
+      if (t.dataset.open) {
+        const r = visibleRows.triage[Number(t.dataset.open)];
+        state.client = r.clientKey; localStorage.setItem("aa_client", r.clientKey);
+        document.getElementById("clientSelect").value = r.clientKey;
+        const d = await loadClient().catch(() => null);
+        const idx = d ? (d.campaignsByPlat[r.platId] || []).findIndex((c) => c.name === r.campName) : 0;
+        state.selectedCampaign = Math.max(0, idx);
+        return switchTab(r.platId);
       }
-      render();
-    }
-    function saveTarget(k) {
-      const s = document.getElementById("ts_" + k).value;
-      const r = document.getElementById("tr_" + k).value;
-      state.customTargets[k] = { sales: Number(s), roas: Number(r) };
-      saveJSON(TARGETS_KEY, state.customTargets);
-      if (fbConnected && db) {
-        db.collection("ads_advisor_targets").doc(k).set({
-          sales: Number(s),
-          roas: Number(r),
-          updatedAt: new Date().toISOString()
-        }, { merge: true }).catch(err => console.warn("Firestore target write error:", err));
+      if (t.dataset.removeMember) {
+        if (!confirm(`Remove ${t.dataset.removeMember} from the team?`)) return;
+        const { error } = await sb.from("team_members").delete().eq("email", t.dataset.removeMember);
+        if (error) return alert(error.message);
+        await loadTeam(); return render();
       }
-      render();
-    }
+    });
+    document.getElementById("appContent").addEventListener("submit", async (e) => {
+      if (e.target.id !== "addMemberForm") return;
+      e.preventDefault();
+      const email = document.getElementById("newMemberEmail").value.trim().toLowerCase();
+      const role = document.getElementById("newMemberRole").value;
+      const { error } = await sb.from("team_members").upsert({ email, role });
+      if (error) { document.getElementById("memberMsg").textContent = error.message; return; }
+      await loadTeam(); render();
+    });
 
-    function saveFirebaseConfig() {
-      const raw = document.getElementById("fbConfigInput").value;
-      const msg = document.getElementById("fbSaveMsg");
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed.apiKey || !parsed.projectId) {
-          msg.textContent = "Please enter valid apiKey and projectId.";
-          return;
-        }
-        saveJSON(FB_CONFIG_KEY, parsed);
-        initFirebase();
-        render();
-      } catch (e) {
-        msg.textContent = "Invalid JSON format.";
-      }
-    }
-
-    function clearFirebaseConfig() {
-      localStorage.removeItem(FB_CONFIG_KEY);
-      fbConnected = false;
-      db = null;
-      updateFbBadge(false);
-      render();
-    }
-
-    async function render(force = false) {
-      const el = document.getElementById("appContent");
-      const live = await loadLiveClient(state.client, state.period, force);
-      let d = live || buildClientData(state.client, state.period, state.customTargets);
-
-      // Apply custom targets override if saved in UI/Firebase
-      if (state.customTargets[state.client]) {
-        const ct = state.customTargets[state.client];
-        if (ct.sales) d.targetSales = Number(ct.sales);
-        if (ct.roas) d.targetRoas = Number(ct.roas);
-      }
-
-      if (state.tab === "triage") {
-        await loadLiveTriage(state.period, force);
-      }
-
-      const allTriage = getAllTriageItems();
-      const pendTriage = allTriage.filter(r => (state.todoState[r.id] || r.state) === "open").length;
-      const tb = document.getElementById("triageBadge");
-      if (tb) tb.textContent = pendTriage;
-
-      if (state.tab === "triage") el.innerHTML = renderTriage();
-      else if (state.tab === "overview") el.innerHTML = renderOverview(d);
-      else if (state.tab === "targets") el.innerHTML = renderTargets();
-      else el.innerHTML = renderPlatform(d, state.tab);
-    }
-
-    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-    document.getElementById("clientSelect").addEventListener("change", (e) => { state.client = e.target.value; state.selectedCampaign = ""; render(); });
-    document.getElementById("periodSelect").addEventListener("change", (e) => { state.period = e.target.value; render(); });
+    document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.getElementById("clientSelect").addEventListener("change", (e) => { state.client = e.target.value; localStorage.setItem("aa_client", state.client); state.selectedCampaign = 0; render(); });
+    document.getElementById("periodSelect").addEventListener("change", (e) => { state.period = e.target.value; state.selectedCampaign = 0; render(); });
     document.getElementById("themeBtn").addEventListener("click", () => document.body.classList.toggle("light"));
-
-    async function loadClientsList() {
-      try {
-        const res = await fetch("/api/clients");
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!data.clients || !data.clients.length) return;
-        const sel = document.getElementById("clientSelect");
-        sel.innerHTML = "";
-        data.clients.forEach(c => {
-          CLIENT_PROFILES[c.key] = {
-            name: c.name,
-            targetSales: c.targetSales,
-            targetRoas: c.targetRoas,
-            spend: 0,
-            sales: 0,
-            purchases: 0,
-            platforms: c.platforms
-          };
-          const opt = document.createElement("option");
-          opt.value = c.key;
-          opt.textContent = "Client: " + c.name;
-          sel.appendChild(opt);
-        });
-        sel.value = state.client;
-      } catch (e) {}
-    }
-
-    initFirebase();
-    loadClientsList().then(() => render());
+    document.getElementById("copySummaryBtn").addEventListener("click", copySummary);
+    document.getElementById("refreshLiveBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("refreshLiveBtn");
+      btn.textContent = "⏳ Syncing…"; btn.disabled = true;
+      state.liveCache = {}; if (state.tab === "triage") state.triage = null;
+      await render(true);
+      btn.textContent = "🔄 Sync Windsor"; btn.disabled = false;
+    });
   </script>
 </body>
 </html>
