@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Ads Advisor</title>
+  <script>
+    // Show any page error on screen so users can report it (no console needed).
+    window.__showErr = function (m) {
+      var b = document.getElementById("fatalBox");
+      if (!b) { b = document.createElement("div"); b.id = "fatalBox"; b.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#7f1d1d;color:#fff;padding:10px 12px;border-radius:8px;font:13px/1.4 system-ui;white-space:pre-wrap"; (document.body || document.documentElement).appendChild(b); }
+      b.textContent = "⚠ " + m;
+    };
+    window.addEventListener("error", function (e) { window.__showErr("Page error: " + (e.message || (e.target && (e.target.src || e.target.href)) || "unknown")); }, true);
+    window.addEventListener("unhandledrejection", function (e) { window.__showErr("Error: " + ((e.reason && e.reason.message) || e.reason)); });
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="vendor/supabase.js"></script>
   <style>
@@ -52,10 +62,11 @@
         <input id="authPassword" type="password" required minlength="8" autocomplete="current-password" class="w-full px-3 py-2 rounded-md bg-[var(--background)] border border-[var(--card-border)]" />
       </label>
       <div class="flex gap-2">
-        <button type="submit" data-mode="signin" class="flex-1 px-3 py-2 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Sign in</button>
-        <button type="submit" data-mode="signup" class="flex-1 px-3 py-2 rounded-md border border-[var(--card-border)] hover:bg-[var(--secondary)]">Create account</button>
+        <button type="submit" id="signinBtn" data-mode="signin" class="flex-1 px-3 py-2 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Sign in</button>
+        <button type="button" id="signupBtn" data-mode="signup" class="flex-1 px-3 py-2 rounded-md border border-[var(--card-border)] hover:bg-[var(--secondary)]">Create account</button>
       </div>
-      <p id="authMsg" class="text-xs text-[var(--muted-foreground)] min-h-[1rem]"></p>
+      <p id="authMsg" class="text-sm text-[var(--warning)] min-h-[1rem]"></p>
+      <p class="text-[10px] text-[var(--muted-foreground)]">v3</p>
       <p class="text-[11px] text-[var(--muted-foreground)]">Only emails on the team list can see data. First time? Use “Create account”, confirm the email, then sign in.</p>
     </form>
   </div>
@@ -147,9 +158,7 @@
       document.getElementById("authScreen").classList.add("hidden");
       document.getElementById("appShell").classList.remove("hidden");
     }
-    document.getElementById("authForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const mode = e.submitter && e.submitter.dataset.mode;
+    async function doAuth(mode) {
       const email = document.getElementById("authEmail").value.trim().toLowerCase();
       const password = document.getElementById("authPassword").value;
       const msg = document.getElementById("authMsg");
@@ -160,9 +169,24 @@
         msg.textContent = data.session ? "Account created." : "Check your inbox and click the confirmation link, then sign in here.";
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) msg.textContent = error.message;
+        if (error) msg.textContent = error.message === "Invalid login credentials" ? "Wrong email or password. First time here? Press “Create account” first." : error.message;
       }
-    });
+    }
+    async function runAuth(mode) {
+      const msg = document.getElementById("authMsg");
+      const email = document.getElementById("authEmail").value.trim();
+      const pw = document.getElementById("authPassword").value;
+      if (!email || !pw) { msg.textContent = "Enter your email and a password."; return; }
+      if (pw.length < 8) { msg.textContent = "Password must be at least 8 characters."; return; }
+      try { await doAuth(mode); }
+      catch (err) { msg.textContent = "Could not reach the server (" + (err && err.message || err) + "). Check your internet, or turn off any ad blocker / VPN for this site."; }
+    }
+    document.getElementById("authForm").addEventListener("submit", (e) => { e.preventDefault(); runAuth("signin"); });
+    document.getElementById("signupBtn").addEventListener("click", () => runAuth("signup"));
+    // Reachability check: tells the user right away if their network/browser blocks Supabase.
+    fetch(SUPABASE_URL + "/auth/v1/health", { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } })
+      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); })
+      .catch((err) => { document.getElementById("authMsg").textContent = "Can't connect to the login server (" + (err.message || err) + "). Your network, VPN or an ad blocker may be blocking supabase.co."; });
     document.getElementById("signOutBtn").addEventListener("click", () => sb.auth.signOut());
 
     let booted = false;
