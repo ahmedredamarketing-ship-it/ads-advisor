@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Ads Advisor</title>
+  <script>
+    // Show any page error on screen so users can report it (no console needed).
+    window.__showErr = function (m) {
+      var b = document.getElementById("fatalBox");
+      if (!b) { b = document.createElement("div"); b.id = "fatalBox"; b.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#7f1d1d;color:#fff;padding:10px 12px;border-radius:8px;font:13px/1.4 system-ui;white-space:pre-wrap"; (document.body || document.documentElement).appendChild(b); }
+      b.textContent = "⚠ " + m;
+    };
+    window.addEventListener("error", function (e) { window.__showErr("Page error: " + (e.message || (e.target && (e.target.src || e.target.href)) || "unknown")); }, true);
+    window.addEventListener("unhandledrejection", function (e) { window.__showErr("Error: " + ((e.reason && e.reason.message) || e.reason)); });
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="vendor/supabase.js"></script>
+  <style>
+    :root {
+      --background: #0b0f17; --card: #131926; --card-border: #232d42; --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8; --primary: #3b82f6; --primary-foreground: #ffffff; --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0; --success: #22c55e; --warning: #eab308; --error: #ef4444; --link: #60a5fa;
+      --chart-1: #3b82f6; --chart-2: #eab308;
+    }
+    body.light {
+      --background: #f8fafc; --card: #ffffff; --card-border: #e2e8f0; --foreground: #0f172a; --muted-foreground: #64748b;
+      --primary: #2563eb; --primary-foreground: #ffffff; --secondary: #f1f5f9; --secondary-foreground: #1e293b;
+      --success: #16a34a; --warning: #ca8a04; --error: #dc2626; --link: #2563eb;
+    }
+    .tab-btn[aria-selected="true"] { background: var(--primary); color: var(--primary-foreground); }
+    .share-hover { position: relative; display: inline-block; }
+    .share-hover .share-tip {
+      display: none; position: absolute; z-index: 40; left: 0; top: 100%; margin-top: 4px; min-width: 220px; padding: 8px 10px;
+      border-radius: 6px; background: var(--card); border: 1px solid var(--card-border); box-shadow: 0 8px 20px rgba(0,0,0,.35);
+      font-size: 12px; line-height: 1.45; white-space: nowrap;
+    }
+    .share-hover:hover .share-tip { display: block; }
+    .spinner { width: 18px; height: 18px; border: 2px solid var(--card-border); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0 min-h-screen">
+
+  <!-- Login -->
+  <div id="authScreen" class="hidden min-h-screen flex items-center justify-center p-4">
+    <form id="authForm" class="w-full max-w-sm p-6 rounded-xl bg-[var(--card)] border border-[var(--card-border)] space-y-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold">A</div>
+        <div>
+          <h1 class="text-lg font-semibold leading-tight">Ads Advisor</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Team sign in</p>
+        </div>
+      </div>
+      <label class="block space-y-1 text-sm">
+        <span class="text-[var(--muted-foreground)]">Email</span>
+        <input id="authEmail" type="email" required autocomplete="email" class="w-full px-3 py-2 rounded-md bg-[var(--background)] border border-[var(--card-border)]" />
+      </label>
+      <label class="block space-y-1 text-sm">
+        <span class="text-[var(--muted-foreground)]">Password</span>
+        <input id="authPassword" type="password" required minlength="8" autocomplete="current-password" class="w-full px-3 py-2 rounded-md bg-[var(--background)] border border-[var(--card-border)]" />
+      </label>
+      <div class="flex gap-2">
+        <button type="submit" id="signinBtn" data-mode="signin" class="flex-1 px-3 py-2 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Sign in</button>
+        <button type="button" id="signupBtn" data-mode="signup" class="flex-1 px-3 py-2 rounded-md border border-[var(--card-border)] hover:bg-[var(--secondary)]">Create account</button>
+      </div>
+      <p id="authMsg" class="text-sm text-[var(--warning)] min-h-[1rem]"></p>
+      <p class="text-[10px] text-[var(--muted-foreground)]">v3</p>
+      <p class="text-[11px] text-[var(--muted-foreground)]">Only emails on the team list can see data. First time? Use “Create account”, confirm the email, then sign in.</p>
+    </form>
+  </div>
+
+  <!-- App -->
+  <div id="appShell" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-4">
+    <header class="flex flex-col gap-3 pb-3 border-b border-[var(--card-border)]">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm">A</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-semibold leading-tight">Ads Advisor</h1>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)] font-medium">Live</span>
+            </div>
+            <p id="freshness" class="text-xs text-[var(--muted-foreground)]">Windsor.ai data • cached up to 1 hour</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select id="clientSelect" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)] font-medium"></select>
+          <select id="periodSelect" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">
+            <option value="7d" selected>Last 7 Days</option>
+            <option value="mtd">Month to Date (MTD)</option>
+            <option value="14d">Last 14 Days</option>
+            <option value="30d">Last 30 Days</option>
+          </select>
+          <button id="refreshLiveBtn" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] hover:bg-[var(--secondary)] font-medium">🔄 Sync Windsor</button>
+          <button id="copySummaryBtn" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">📋 Copy Summary</button>
+          <button id="themeBtn" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] hover:bg-[var(--secondary)]">☀ / 🌙</button>
+          <span id="userBadge" class="px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]"></span>
+          <button id="signOutBtn" class="px-2.5 py-1.5 rounded-md border border-[var(--card-border)] hover:bg-[var(--secondary)]">Sign out</button>
+        </div>
+      </div>
+      <nav class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1" role="tablist">
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="triage" aria-selected="false">🌅 Morning Triage <span id="triageBadge" class="ml-1 px-1.5 rounded-full bg-[var(--error)] text-white text-[10px]"></span></button>
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="overview" aria-selected="true">Overview</button>
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="meta" aria-selected="false">Meta</button>
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="tiktok" aria-selected="false">TikTok</button>
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="snap" aria-selected="false">Snapchat</button>
+        <button class="tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition bg-[var(--card)] border border-[var(--card-border)]" data-tab="targets" aria-selected="false">Targets &amp; Team</button>
+      </nav>
+    </header>
+    <main id="appContent" class="space-y-4"></main>
+  </div>
+
+  <script>
+    // Publishable values only (safe in the browser). Data access is enforced by Row Level Security
+    // and the team list in Supabase; the Windsor key lives only in Edge Function secrets.
+    const SUPABASE_URL = "https://cqpuclvxxdopwusqsbti.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_97yjs95mcYWxB8NJVJdLyQ_46pjpKVd";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+    const state = {
+      user: null, role: null, clients: [], client: localStorage.getItem("aa_client") || "", period: "7d", tab: "overview",
+      selectedCampaign: 0, auditWindow: "today", actionFilter: "all",
+      liveCache: {}, triage: null, todos: {}, events: [], team: [], loading: false, error: ""
+    };
+
+    // ---------- helpers ----------
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const money = (n, cur = "SAR") => `${Math.round(Number(n) || 0).toLocaleString("en-US")} ${cur}`;
+    const curOf = (d) => (d && d.currency) || "SAR";
+    function badgeClass(tone) {
+      if (tone === "success") return "bg-[var(--success)]/15 text-[var(--success)] border border-[var(--success)]/30";
+      if (tone === "warning") return "bg-[var(--warning)]/15 text-[var(--warning)] border border-[var(--warning)]/30";
+      return "bg-[var(--error)]/15 text-[var(--error)] border border-[var(--error)]/30";
+    }
+    const borderAccent = (tone) => tone === "success" ? "border-l-4 border-l-[var(--success)]" : tone === "warning" ? "border-l-4 border-l-[var(--warning)]" : "border-l-4 border-l-[var(--error)]";
+    const todoState = (r) => (state.todos[r.id] && state.todos[r.id].status) || r.state;
+    const canEditTargets = () => state.role === "admin" || state.role === "leader";
+
+    async function api(body) {
+      const { data, error } = await sb.functions.invoke("ads-api", { body });
+      if (error) {
+        let msg = error.message;
+        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    // ---------- auth ----------
+    function showAuth(msg = "") {
+      document.getElementById("appShell").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+      document.getElementById("authMsg").textContent = msg;
+    }
+    function showApp() {
+      document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("appShell").classList.remove("hidden");
+    }
+    async function doAuth(mode) {
+      const email = document.getElementById("authEmail").value.trim().toLowerCase();
+      const password = document.getElementById("authPassword").value;
+      const msg = document.getElementById("authMsg");
+      msg.textContent = "…";
+      if (mode === "signup") {
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+        if (error) { msg.textContent = error.message; return; }
+        msg.textContent = data.session ? "Account created." : "Check your inbox and click the confirmation link, then sign in here.";
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) msg.textContent = error.message === "Invalid login credentials" ? "Wrong email or password. First time here? Press “Create account” first." : error.message;
+      }
+    }
+    async function runAuth(mode) {
+      const msg = document.getElementById("authMsg");
+      const email = document.getElementById("authEmail").value.trim();
+      const pw = document.getElementById("authPassword").value;
+      if (!email || !pw) { msg.textContent = "Enter your email and a password."; return; }
+      if (pw.length < 8) { msg.textContent = "Password must be at least 8 characters."; return; }
+      try { await doAuth(mode); }
+      catch (err) { msg.textContent = "Could not reach the server (" + (err && err.message || err) + "). Check your internet, or turn off any ad blocker / VPN for this site."; }
+    }
+    document.getElementById("authForm").addEventListener("submit", (e) => { e.preventDefault(); runAuth("signin"); });
+    document.getElementById("signupBtn").addEventListener("click", () => runAuth("signup"));
+    // Reachability check: tells the user right away if their network/browser blocks Supabase.
+    fetch(SUPABASE_URL + "/auth/v1/health", { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } })
+      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); })
+      .catch((err) => { document.getElementById("authMsg").textContent = "Can't connect to the login server (" + (err.message || err) + "). Your network, VPN or an ad blocker may be blocking supabase.co."; });
+    document.getElementById("signOutBtn").addEventListener("click", () => sb.auth.signOut());
+
+    let booted = false;
+    sb.auth.onAuthStateChange((_event, session) => {
+      if (!session) { booted = false; state.user = null; showAuth(); return; }
+      if (booted && state.user && state.user.id === session.user.id) return;
+      booted = true; state.user = session.user;
+      setTimeout(boot, 0); // don't call Supabase inside the auth callback
+    });
+
+    async function boot() {
+      showApp();
+      document.getElementById("userBadge").textContent = state.user.email;
+      document.getElementById("appContent").innerHTML = loadingHtml("Loading clients…");
+      try {
+        const res = await api({ action: "clients" });
+        state.role = res.role;
+        state.clients = res.clients || [];
+      } catch (e) {
+        if (/team list/i.test(e.message)) { await sb.auth.signOut(); showAuth(`${state.user ? "" : ""}This email is not on the team list yet. Ask the admin to add it.`); return; }
+        document.getElementById("appContent").innerHTML = errorHtml(e.message); return;
+      }
+      const sel = document.getElementById("clientSelect");
+      sel.innerHTML = state.clients.map((c) => `<option value="${esc(c.key)}">Client: ${esc(c.name)}${c.platforms.length ? "" : " (no accounts yet)"}</option>`).join("");
+      if (!state.clients.find((c) => c.key === state.client)) state.client = (state.clients.find((c) => c.platforms.length) || state.clients[0] || {}).key || "";
+      sel.value = state.client;
+      await Promise.all([loadTodos(), loadEvents(), loadTeam()]);
+      subscribeRealtime();
+      render();
+    }
+
+    // ---------- shared team data ----------
+    async function loadTodos() {
+      const since = new Date(Date.now() - 14 * 864e5).toISOString();
+      const { data } = await sb.from("todos").select("item_id, status, updated_by, updated_at").gte("updated_at", since);
+      state.todos = Object.fromEntries((data || []).map((t) => [t.item_id, t]));
+    }
+    async function loadEvents() {
+      const since = new Date(Date.now() - 8 * 864e5).toISOString();
+      const { data } = await sb.from("todo_events").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(1000);
+      state.events = data || [];
+    }
+    async function loadTeam() {
+      const { data } = await sb.from("team_members").select("email, role, display_name").order("email");
+      state.team = data || [];
+    }
+    let rtChannel = null;
+    function subscribeRealtime() {
+      if (rtChannel) sb.removeChannel(rtChannel);
+      rtChannel = sb.channel("team")
+        .on("postgres_changes", { event: "*", schema: "public", table: "todos" }, async (p) => {
+          if (p.new && p.new.item_id) state.todos[p.new.item_id] = p.new;
+          await loadEvents(); render();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "clients" }, (p) => {
+          const c = state.clients.find((x) => x.key === (p.new && p.new.key));
+          if (c) { c.targetSales = Number(p.new.target_sales); c.targetRoas = Number(p.new.target_roas); }
+          state.liveCache = {}; state.triage = null; render();
+        })
+        .subscribe();
+    }
+
+    // ---------- live data ----------
+    async function loadClient(force = false) {
+      const ck = state.client + "_" + state.period;
+      if (!force && state.liveCache[ck]) return state.liveCache[ck];
+      const d = await api({ action: "client", client: state.client, period: state.period, refresh: force });
+      state.liveCache[ck] = d;
+      return d;
+    }
+    async function loadTriage(force = false) {
+      if (!force && state.triage && state.triage.period === state.period) return state.triage;
+      state.triage = await api({ action: "triage", period: state.period, refresh: force });
+      return state.triage;
+    }
+
+    // ---------- rendering ----------
+    const loadingHtml = (txt) => `<div class="p-8 rounded-lg bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-center gap-3 text-sm text-[var(--muted-foreground)]"><span class="spinner"></span>${esc(txt)}</div>`;
+    const errorHtml = (txt) => `<div class="p-4 rounded-lg bg-[var(--error)]/10 border border-[var(--error)]/40 text-sm"><strong class="text-[var(--error)]">Error:</strong> ${esc(txt)}</div>`;
+    function errorsBanner(errors) {
+      if (!errors || !errors.length) return "";
+      return `<div class="p-3 rounded-lg bg-[var(--warning)]/10 border border-[var(--warning)]/40 text-xs space-y-1">
+        <div class="font-bold text-[var(--warning)]">Some accounts could not be loaded from Windsor — their numbers are missing below:</div>
+        ${errors.slice(0, 8).map((e) => `<div class="font-mono">${esc(e)}</div>`).join("")}</div>`;
+    }
+
+    function renderDecisionCard(item) {
+      return `
+        <div class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] ${borderAccent(item.tone)} space-y-3">
+          <div class="space-y-1.5 pb-2.5 border-b border-[var(--card-border)]">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded text-xs font-bold tracking-wide ${badgeClass(item.tone)}">${esc(item.badge)}</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold">${esc(item.target.urgency)}</span>
+            </div>
+            <div class="text-sm font-bold"><span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)] mr-1.5">Where:</span>${esc(item.target.platform)} — ${esc(item.target.entity)}</div>
+            ${item.target.url && item.target.url !== "#" ? `<a href="${esc(item.target.url)}" target="_blank" rel="noopener noreferrer" class="ml-2 text-xs font-medium text-[var(--link)] hover:underline">${esc(item.target.urlLabel)}</a>` : ""}
+          </div>
+          <div class="flex flex-wrap gap-1.5">${item.stats.map((s) => `<span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs font-semibold font-mono tabular-nums">${esc(s)}</span>`).join("")}</div>
+          <p class="text-sm">${esc(item.happened)}</p>
+          <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]"><div class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Action to Do</div><div class="text-sm font-bold">${esc(item.action)}</div></div>
+        </div>`;
+    }
+
+    function trendSvg(daily) {
+      if (!daily || daily.length < 2) return `<div class="h-44 flex items-center justify-center text-xs text-[var(--muted-foreground)]">Not enough daily data for a trend.</div>`;
+      const W = 600, H = 170, L = 40, R = 585, T = 15, B = 140;
+      const max = Math.max(1, ...daily.map((d) => Math.max(d.spend, d.sales)));
+      const x = (i) => L + (i * (R - L)) / (daily.length - 1);
+      const y = (v) => B - (v / max) * (B - T);
+      const pts = (k) => daily.map((d, i) => `${x(i).toFixed(1)},${y(d[k]).toFixed(1)}`).join(" ");
+      const lbl = (i) => daily[i].date.slice(5);
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-44 min-w-[420px]">
+        <line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="var(--card-border)" />
+        <line x1="${L}" y1="${(T + B) / 2}" x2="${R}" y2="${(T + B) / 2}" stroke="var(--card-border)" stroke-dasharray="3,3" />
+        <text x="2" y="${T + 4}" fill="var(--muted-foreground)" font-size="11">${Math.round(max).toLocaleString()}</text>
+        <polyline fill="none" stroke="var(--chart-1)" stroke-width="2.5" points="${pts("sales")}" />
+        <polyline fill="none" stroke="var(--chart-2)" stroke-width="2" points="${pts("spend")}" />
+        <text x="${L}" y="158" fill="var(--muted-foreground)" font-size="11">${lbl(0)}</text>
+        <text x="${(L + R) / 2 - 15}" y="158" fill="var(--muted-foreground)" font-size="11">${lbl(Math.floor(daily.length / 2))}</text>
+        <text x="${R - 35}" y="158" fill="var(--muted-foreground)" font-size="11">${lbl(daily.length - 1)}</text>
+      </svg>`;
+    }
+
+    function renderOverview(d) {
+      const k = d.kpis, cur = curOf(d);
+      const roasPct = Math.min(100, Math.round(((k.raw.roas || 0) / Math.max(0.01, d.targetRoas)) * 100));
+      const cards = [
+        { label: "Total Spend", val: `${k.spend} ${cur}`, delta: d.deltas.spend },
+        { label: "Total Sales", val: `${k.sales} ${cur}`, delta: d.deltas.sales },
+        { label: "Blended ROAS", val: k.roas, delta: d.deltas.roas },
+        { label: "Purchases", val: k.purchases, delta: d.deltas.purchases },
+        { label: "Avg CPA", val: `${k.cpa} ${cur}`, delta: d.deltas.cpa },
+        { label: "Goal Pacing", val: k.pace, delta: d.deltas.pace },
+      ];
+      const periodLabel = document.querySelector(`#periodSelect option[value="${state.period}"]`).textContent;
+      return `
+        ${errorsBanner(d.errors)}
+        <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--warning)]">Targets for This Month &amp; Progress</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">${esc(d.name)} • ${esc(periodLabel)}${state.period !== "mtd" ? " • switch to MTD for true monthly pacing" : ""}</p>
+            </div>
+            <span class="px-2.5 py-1 rounded text-xs font-bold ${badgeClass(d.deltas.pace === "On Track" ? "success" : "warning")}">${k.pace} • ${esc(d.deltas.pace)}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)] space-y-1.5">
+              <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Sales Target</span><span class="font-bold tabular-nums">${k.sales} / ${d.targetSales.toLocaleString()} ${cur}</span></div>
+              <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden"><div class="h-full bg-[var(--primary)] rounded-full" style="width:${k.pace}"></div></div>
+              <div class="text-xs text-[var(--muted-foreground)]">${k.pace} of monthly target</div>
+            </div>
+            <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)] space-y-1.5">
+              <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">ROAS Target</span><span class="font-bold tabular-nums">${k.roas} vs ${d.targetRoas.toFixed(2)}x</span></div>
+              <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden"><div class="h-full ${k.raw.roas >= d.targetRoas ? "bg-[var(--success)]" : "bg-[var(--error)]"} rounded-full" style="width:${roasPct}%"></div></div>
+              <div class="text-xs ${k.raw.roas >= d.targetRoas ? "text-[var(--success)]" : "text-[var(--error)]"} font-medium">${esc(d.deltas.roas)}</div>
+            </div>
+            <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)] space-y-1.5">
+              <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Spend (${esc(periodLabel)})</span><span class="font-bold tabular-nums">${k.spend} ${cur}</span></div>
+              <div class="text-xs text-[var(--muted-foreground)]">Avg CPA: ${k.cpa} ${cur}</div>
+            </div>
+          </div>
+        </section>
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          ${cards.map((c) => `<div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)]"><div class="text-xs text-[var(--muted-foreground)]">${c.label}</div><div class="text-lg font-semibold mt-1 tabular-nums">${esc(c.val)}</div><div class="text-xs text-[var(--muted-foreground)] mt-1">${esc(c.delta)}</div></div>`).join("")}
+        </section>
+        ${d.alerts.length ? `<section class="space-y-2"><h2 class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Key Signals by Platform</h2><div class="grid grid-cols-1 md:grid-cols-3 gap-3">${d.alerts.map(renderDecisionCard).join("")}</div></section>` : ""}
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <div class="lg:col-span-2 p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">
+            <div class="flex items-center justify-between">
+              <div><h2 class="text-sm font-semibold">Spend vs Sales Trend</h2><p class="text-xs text-[var(--muted-foreground)]">Daily, all connected platforms • ${esc(periodLabel)}</p></div>
+              <div class="flex items-center gap-3 text-xs"><span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-1)] inline-block"></span> Sales</span><span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-2)] inline-block"></span> Spend</span></div>
+            </div>
+            <div class="w-full overflow-x-auto">${trendSvg(d.daily)}</div>
+          </div>
+          <div class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">
+            <h2 class="text-sm font-semibold">Platform Breakdown</h2>
+            <div class="space-y-2 pt-1">
+              ${d.platforms.filter((p) => p.id !== "google").map((p) => `
+                <div ${p.connected ? `data-goto="${p.id}"` : ""} class="${p.connected ? "cursor-pointer hover:bg-[var(--secondary)]/60" : "opacity-60"} flex items-center justify-between text-xs py-1.5 px-2 rounded border-b border-[var(--card-border)] last:border-0">
+                  <div><div class="font-semibold">${esc(p.name)}</div><div class="text-[var(--muted-foreground)]">${p.connected ? `Spend ${money(p.spend, cur)} • ROAS ${Number(p.roas).toFixed(2)}x` : "No account linked"}</div></div>
+                  <span class="px-2 py-0.5 rounded text-xs ${badgeClass(p.tone)}">${esc(p.status)}</span>
+                </div>`).join("")}
+            </div>
+          </div>
+        </section>`;
+    }
+
+    function filterRows(rows) {
+      return rows.filter((r) => {
+        if (state.actionFilter === "all") return true;
+        if (state.actionFilter === "pending") return todoState(r) === "open";
+        return r.category === state.actionFilter;
+      });
+    }
+    function filterButtons() {
+      return [["all", "All"], ["pending", "Pending Only"], ["scale", "Scale"], ["cut", "Cut"], ["monitor", "Monitor"]].map(([fk, fl]) =>
+        `<button data-filter="${fk}" class="px-2.5 py-1 rounded border border-[var(--card-border)] ${state.actionFilter === fk ? "bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold" : "hover:bg-[var(--secondary)]"}">${fl}</button>`).join("");
+    }
+    function todoButtons(r, i, list) {
+      const cur = todoState(r), done = cur === "done", rej = cur === "rejected";
+      const who = state.todos[r.id] && state.todos[r.id].updated_by;
+      return `<div class="flex flex-wrap items-center gap-1">
+        <button data-todo="${list}:${i}:open" class="px-2 py-1 rounded border border-[var(--card-border)] ${cur === "open" ? "bg-[var(--warning)] text-black font-semibold" : "hover:bg-[var(--secondary)]"}">Pending</button>
+        <button data-todo="${list}:${i}:done" class="px-2 py-1 rounded border border-[var(--card-border)] ${done ? "bg-[var(--success)] text-white font-semibold" : "hover:bg-[var(--secondary)]"}">${done ? "Done ✓" : "Done"}</button>
+        <button data-todo="${list}:${i}:rejected" class="px-2 py-1 rounded border border-[var(--card-border)] ${rej ? "bg-[var(--error)] text-white font-semibold" : "hover:bg-[var(--secondary)]"}">${rej ? "Rejected" : "Reject"}</button>
+      </div>${who && cur !== "open" ? `<div class="text-[10px] text-[var(--muted-foreground)]">by ${esc(who)}</div>` : ""}`;
+    }
+    function shareHover(name, level, sp, sl, cls = "text-sm font-bold") {
+      return `<div class="share-hover block"><div class="${cls} break-words underline decoration-dotted underline-offset-4 cursor-help">${esc(name)}</div>
+        <div class="share-tip"><div class="font-bold text-[var(--warning)] mb-1">Account Share (${esc(level)})</div><div>Spend Share: <strong>${esc(sp)}</strong></div><div>Sales Share: <strong>${esc(sl)}</strong></div></div></div>`;
+    }
+
+    let visibleRows = { plat: [], triage: [] }; // rows rendered on screen, indexed by data-todo
+
+    function renderPlatform(d, platId) {
+      const p = d.platforms.find((x) => x.id === platId);
+      const camps = d.campaignsByPlat[platId] || [];
+      const cur = curOf(d);
+      if (!p || !p.connected) {
+        return `<section class="p-6 rounded-lg bg-[var(--card)] border border-[var(--card-border)] text-center space-y-2"><div class="text-base font-semibold">${esc(p ? p.name : platId)} — ${esc(d.name)}</div><p class="text-xs text-[var(--muted-foreground)]">No ${esc(p ? p.name : platId)} ad account is linked to this client. Add it in Supabase (table <code>ad_accounts</code>) once it is connected in Windsor.ai.</p></section>`;
+      }
+      if (p.error) return errorsBanner(d.errors);
+      if (!camps.length) {
+        return `<section class="p-6 rounded-lg bg-[var(--card)] border border-[var(--card-border)] text-center space-y-2"><div class="text-base font-semibold">${esc(p.name)} — ${esc(d.name)}</div><p class="text-xs text-[var(--muted-foreground)]">No ${esc(p.name)} spend in this period.</p></section>`;
+      }
+      const selIdx = Math.min(state.selectedCampaign, camps.length - 1);
+      const sel = camps[selIdx];
+      const rows = filterRows(sel.drilldown || []);
+      visibleRows.plat = rows;
+
+      // Audit: real history from the team's to-do changes for this client + platform.
+      const now = new Date(), startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const inWin = (t) => {
+        const ts = new Date(t).getTime();
+        if (state.auditWindow === "today") return ts >= startToday;
+        if (state.auditWindow === "yesterday") return ts >= startToday - 864e5 && ts < startToday;
+        return ts >= startToday - 6 * 864e5;
+      };
+      const events = state.events.filter((e) => e.client_key === d.key && e.platform === platId);
+      const hist = events.filter((e) => inWin(e.created_at));
+      const latest = {}; events.filter((e) => new Date(e.created_at).getTime() >= startToday - 6 * 864e5).forEach((e) => { if (!latest[e.item_id]) latest[e.item_id] = e; });
+      const lv = Object.values(latest);
+      const doneCount = lv.filter((e) => e.status === "done").length, rejCount = lv.filter((e) => e.status === "rejected").length, pendCount = lv.filter((e) => e.status === "open").length;
+      const execRate = lv.length ? Math.round((doneCount / lv.length) * 100) : 0;
+
+      return `
+        <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h2 class="text-base font-semibold">${esc(p.name)} Report — ${esc(d.name)}</h2><p class="text-xs text-[var(--muted-foreground)]">Account${p.accounts.length > 1 ? "s" : ""}: ${p.accounts.map(esc).join(", ")}</p></div>
+            <span class="px-2.5 py-1 rounded text-xs font-medium ${badgeClass(p.tone)}">${esc(p.status)}</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            ${[["Spend", money(p.spend, cur)], ["Sales", money(p.sales, cur)], ["ROAS", Number(p.roas).toFixed(2) + "x"], ["Purchases / CPA", `${p.purchases} (${p.cpa} ${cur})`]].map(([l, v]) =>
+              `<div class="p-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]"><div class="text-xs text-[var(--muted-foreground)]">${l}</div><div class="text-base font-semibold mt-0.5 tabular-nums">${esc(v)}</div></div>`).join("")}
+          </div>
+          <div class="space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Delivery Funnel</div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Impressions: <strong>${Number(p.impressions).toLocaleString()}</strong></div>
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">CPM: <strong>${esc(p.cpm)} ${cur}</strong></div>
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">${platId === "snap" ? "Swipes" : "Clicks"}: <strong>${Number(p.clicks).toLocaleString()}</strong></div>
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">CTR: <strong>${esc(p.ctr)}</strong></div>
+              <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Click → Purchase: <strong>${esc(p.cvr)}</strong></div>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-semibold">Campaigns (click a row for its action; hover the name for Spend &amp; Sales Share)</div>
+            <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)]"><th class="py-2 pr-3">Campaign</th><th class="py-2 px-3">Spend</th><th class="py-2 px-3">Sales</th><th class="py-2 px-3">ROAS</th><th class="py-2 px-3">CPA</th><th class="py-2 pl-3">Advisor Action</th></tr></thead>
+              <tbody>${camps.map((c, i) => `
+                <tr data-camp="${i}" class="cursor-pointer border-b border-[var(--card-border)] last:border-0 ${i === selIdx ? "bg-[var(--primary)]/10" : "hover:bg-[var(--secondary)]/50"}">
+                  <td class="py-2.5 pr-3 font-semibold">${shareHover((i === selIdx ? "▾ " : "▸ ") + c.name, c.platform, c.spendShare, c.salesShare, "font-semibold")}</td>
+                  <td class="py-2.5 px-3 tabular-nums">${money(c.spend, cur)}</td><td class="py-2.5 px-3 tabular-nums">${money(c.sales, cur)}</td>
+                  <td class="py-2.5 px-3 tabular-nums font-semibold">${Number(c.roas).toFixed(2)}x</td><td class="py-2.5 px-3 tabular-nums">${esc(c.cpa)} ${cur}</td>
+                  <td class="py-2.5 pl-3"><span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">${esc(c.action)}</span></td>
+                </tr>`).join("")}</tbody>
+            </table></div>
+          </div>
+          <div class="pt-4 border-t border-[var(--card-border)] space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 class="text-sm font-bold">Scaling Check by Campaign</h3><p class="text-xs text-[var(--muted-foreground)]">Spend change vs. the extra sales it bought (marginal ROAS)</p></div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Last 7d vs Prev 7d</span>
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]"><table class="w-full text-left border-collapse text-xs min-w-[760px]">
+              <thead class="bg-[var(--background)] border-b border-[var(--card-border)]"><tr>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[30%]">Where (Campaign)</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[24%]">Spend Move</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[26%]">What It Bought (mROAS)</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[20%]">Verdict</th></tr></thead>
+              <tbody>${camps.map((c) => {
+                const s = c.scaling, diff = s.now - s.prev, pc = s.prev > 0 ? Math.round((diff / s.prev) * 100) : null;
+                return `<tr class="border-b border-[var(--card-border)] last:border-0 align-top">
+                  <td class="py-3 px-3 space-y-1.5">${shareHover(c.name, "Campaign", c.spendShare, c.salesShare)}<a href="${esc(c.drilldown[0].url)}" target="_blank" rel="noopener noreferrer" class="ml-2 text-xs font-medium text-[var(--link)] hover:underline">Open Campaign ↗</a></td>
+                  <td class="py-3 px-3 space-y-1 tabular-nums"><div class="text-sm font-bold">${s.prev.toLocaleString()} → ${s.now.toLocaleString()} ${cur}</div><span class="px-1.5 py-0.5 rounded font-semibold ${diff >= 0 ? "bg-[var(--success)]/15 text-[var(--success)]" : "bg-[var(--warning)]/15 text-[var(--warning)]"}">${diff >= 0 ? "+" : ""}${diff.toLocaleString()} ${cur}${pc === null ? "" : ` (${pc >= 0 ? "+" : ""}${pc}%)`}</span></td>
+                  <td class="py-3 px-3 space-y-1 tabular-nums"><div class="text-sm font-bold">${s.extraSales >= 0 ? "+" : ""}${s.extraSales.toLocaleString()} ${cur} sales</div><div class="text-xs text-[var(--muted-foreground)]">mROAS: <strong class="text-[var(--foreground)]">${esc(s.mroas)}${s.mroas === "—" ? "" : "x"}</strong> vs ${d.targetRoas.toFixed(2)} target</div></td>
+                  <td class="py-3 px-3"><span class="inline-block px-2 py-0.5 rounded font-bold ${badgeClass(s.tone)}">${esc(s.verdict)}</span></td></tr>`;
+              }).join("")}</tbody>
+            </table></div>
+          </div>
+          <div class="pt-4 border-t border-[var(--card-border)] space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 class="text-sm font-bold">Actions for: ${esc(sel.name)}</h3><p class="text-xs text-[var(--muted-foreground)]">Status is shared with the whole team in real time</p></div>
+              <div class="flex flex-wrap items-center gap-1 text-xs">${filterButtons()}</div>
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]"><table class="w-full text-left border-collapse text-xs min-w-[820px]">
+              <thead class="bg-[var(--background)] border-b border-[var(--card-border)]"><tr>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[28%]">Where</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[27%]">What Happened</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[25%]">Action to Do</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[20%]">Note &amp; Status</th></tr></thead>
+              <tbody>${rows.length === 0 ? `<tr><td colspan="4" class="py-6 px-3 text-center text-[var(--muted-foreground)]">No recommendations match this filter.</td></tr>` : rows.map((r, i) => {
+                const st = todoState(r);
+                return `<tr class="border-b border-[var(--card-border)] last:border-0 align-top ${st !== "open" ? "opacity-55" : ""}">
+                  <td class="py-3 px-3 space-y-2"><div class="flex flex-wrap items-center gap-1.5"><span class="px-2 py-0.5 rounded font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${esc(r.level)}</span><span class="px-2 py-0.5 rounded font-bold ${badgeClass(r.tone)}">${esc(r.badge)}</span></div>
+                    ${shareHover(r.entity, r.level, r.spendShare, r.salesShare)}<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" class="ml-2 text-xs font-medium text-[var(--link)] hover:underline">${esc(r.urlLabel)}</a></td>
+                  <td class="py-3 px-3 space-y-1.5"><div class="flex flex-wrap gap-1">${r.stats.map((s) => `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] font-semibold font-mono tabular-nums">${esc(s)}</span>`).join("")}</div><p class="text-sm">${esc(r.happened)}</p></td>
+                  <td class="py-3 px-3"><div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-sm font-bold">${esc(r.action)}</div></td>
+                  <td class="py-3 px-3 space-y-2"><div class="text-xs text-[var(--muted-foreground)]">${esc(r.note)}</div>${todoButtons(r, i, "plat")}</td></tr>`;
+              }).join("")}</tbody>
+            </table></div>
+          </div>
+          <div class="pt-4 border-t border-[var(--card-border)] space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 class="text-sm font-bold">Team Leader Audit (${esc(p.name)})</h3><p class="text-xs text-[var(--muted-foreground)]">Every status change by the team, with who made it</p></div>
+              <div class="flex items-center gap-1 text-xs">${[["today", "Today"], ["yesterday", "Yesterday"], ["7d", "Last 7 Days"]].map(([w, l]) => `<button data-audit="${w}" class="px-2.5 py-1 rounded border border-[var(--card-border)] ${state.auditWindow === w ? "bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold" : "hover:bg-[var(--secondary)]"}">${l}</button>`).join("")}</div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+              ${[["Actions touched (7d)", lv.length, "muted-foreground"], ["Done", doneCount, "success"], ["Pending", pendCount, "warning"], ["Rejected", rejCount, "error"], ["Execution Rate", execRate + "%", "muted-foreground"]].map(([l, v, c]) =>
+                `<div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--${c})]">${l}</div><div class="text-base font-bold mt-0.5 tabular-nums">${v}</div></div>`).join("")}
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]"><table class="w-full text-left border-collapse text-xs min-w-[720px]">
+              <thead class="bg-[var(--background)] border-b border-[var(--card-border)]"><tr>${["Time", "Where", "Action", "Status", "By"].map((h) => `<th class="py-2 px-3 font-bold uppercase tracking-wider text-[var(--warning)]">${h}</th>`).join("")}</tr></thead>
+              <tbody>${hist.length === 0 ? `<tr><td colspan="5" class="py-6 px-3 text-center text-[var(--muted-foreground)]">No actions recorded in this window.</td></tr>` : hist.map((h) => `
+                <tr class="border-b border-[var(--card-border)] last:border-0">
+                  <td class="py-2.5 px-3 text-[var(--muted-foreground)] whitespace-nowrap">${new Date(h.created_at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td class="py-2.5 px-3 font-semibold">${esc(h.entity)}</td><td class="py-2.5 px-3">${esc(h.action)}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded font-semibold ${h.status === "done" ? badgeClass("success") : h.status === "rejected" ? badgeClass("error") : badgeClass("warning")}">${h.status === "done" ? "Done ✓" : h.status === "rejected" ? "Rejected" : "Pending"}</span></td>
+                  <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${esc(h.actor)}</td></tr>`).join("")}</tbody>
+            </table></div>
+          </div>
+        </section>`;
+    }
+
+    function renderTriage(t) {
+      const all = t.items || [];
+      const rows = filterRows(all);
+      visibleRows.triage = rows.slice(0, 40);
+      const pending = all.filter((r) => todoState(r) === "open").length;
+      const count = (c) => all.filter((r) => r.category === c).length;
+      return `
+        ${errorsBanner(t.errors)}
+        <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h2 class="text-base font-bold">🌅 Morning Triage — All Clients</h2><p class="text-xs text-[var(--muted-foreground)]">Top 3 campaigns by spend for every client and platform • cuts first</p></div>
+            <div class="flex flex-wrap items-center gap-1 text-xs">${filterButtons()}</div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            ${[["Pending Actions", pending, "warning"], ["Urgent Cuts", count("cut"), "error"], ["Scale Opportunities", count("scale"), "success"], ["Monitor", count("monitor"), "muted-foreground"]].map(([l, v, c]) =>
+              `<div class="p-3 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--${c})]">${l}</div><div class="text-lg font-bold mt-0.5 tabular-nums">${v}</div></div>`).join("")}
+          </div>
+          <div class="overflow-x-auto rounded-lg border border-[var(--card-border)]"><table class="w-full text-left border-collapse text-xs min-w-[840px]">
+            <thead class="bg-[var(--background)] border-b border-[var(--card-border)]"><tr>
+              <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[28%]">Where (Client • Platform • Campaign)</th>
+              <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[27%]">What Happened</th>
+              <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[25%]">Action to Do</th>
+              <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[var(--warning)] w-[20%]">Note &amp; Status</th></tr></thead>
+            <tbody>${visibleRows.triage.length === 0 ? `<tr><td colspan="4" class="py-6 px-3 text-center text-[var(--muted-foreground)]">Nothing here.</td></tr>` : visibleRows.triage.map((r, i) => {
+              const st = todoState(r);
+              return `<tr class="border-b border-[var(--card-border)] last:border-0 align-top ${st !== "open" ? "opacity-55" : ""}">
+                <td class="py-3 px-3 space-y-2"><div class="flex flex-wrap items-center gap-1.5">
+                  <button data-open="${i}" class="px-2 py-0.5 rounded font-bold bg-[var(--primary)]/15 text-[var(--primary)] hover:underline">${esc(r.clientName)}</button>
+                  <span class="px-2 py-0.5 rounded font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${esc(r.platName)}</span>
+                  <span class="px-2 py-0.5 rounded font-bold ${badgeClass(r.tone)}">${esc(r.badge)}</span></div>
+                  ${shareHover(r.entity, r.level, r.spendShare, r.salesShare)}<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" class="ml-2 text-xs font-medium text-[var(--link)] hover:underline">${esc(r.urlLabel)}</a></td>
+                <td class="py-3 px-3 space-y-1.5"><div class="flex flex-wrap gap-1">${r.stats.map((s) => `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] font-semibold font-mono tabular-nums">${esc(s)}</span>`).join("")}</div><p class="text-sm">${esc(r.happened)}</p></td>
+                <td class="py-3 px-3"><div class="p-2.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-sm font-bold">${esc(r.action)}</div></td>
+                <td class="py-3 px-3 space-y-2"><div class="text-xs text-[var(--muted-foreground)]">${esc(r.note)}</div>${todoButtons(r, i, "triage")}</td></tr>`;
+            }).join("")}</tbody>
+          </table></div>
+          ${rows.length > 40 ? `<p class="text-xs text-[var(--muted-foreground)]">Showing 40 of ${rows.length}. Use the filters to narrow down.</p>` : ""}
+        </section>`;
+    }
+
+    function renderTargets() {
+      const edit = canEditTargets(), admin = state.role === "admin";
+      return `
+        <div class="space-y-4">
+          <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-4">
+            <div><h2 class="text-base font-semibold">Client Targets</h2><p class="text-xs text-[var(--muted-foreground)]">${edit ? "Saved to Supabase and updated for the whole team instantly." : "Only team leaders and admins can change targets."}</p></div>
+            <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="border-b border-[var(--card-border)] text-[var(--warning)] uppercase tracking-wider"><th class="py-2 pr-3">Client</th><th class="py-2 px-3">Monthly Sales Target</th><th class="py-2 px-3">Target ROAS</th><th class="py-2 px-3">Linked Platforms</th><th class="py-2 pl-3"></th></tr></thead>
+              <tbody>${state.clients.map((c, i) => `
+                <tr class="border-b border-[var(--card-border)] last:border-0">
+                  <td class="py-2.5 pr-3 font-semibold">${esc(c.name)}</td>
+                  <td class="py-2.5 px-3"><input id="ts_${i}" type="number" min="0" value="${c.targetSales}" ${edit ? "" : "disabled"} class="w-28 px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)]" /></td>
+                  <td class="py-2.5 px-3"><input id="tr_${i}" type="number" min="0" step="0.1" value="${c.targetRoas}" ${edit ? "" : "disabled"} class="w-20 px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)]" /></td>
+                  <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${c.platforms.length ? c.platforms.map((p) => ({ meta: "Meta", tiktok: "TikTok", snap: "Snapchat", google: "Google" }[p])).join(", ") : '<span class="text-[var(--warning)]">none yet</span>'}</td>
+                  <td class="py-2.5 pl-3">${edit ? `<button data-save-target="${i}" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Save</button>` : ""}</td>
+                </tr>`).join("")}</tbody>
+            </table></div>
+            <p id="targetMsg" class="text-xs text-[var(--muted-foreground)]"></p>
+          </section>
+          <section class="p-4 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-3">
+            <div><h2 class="text-base font-semibold">Team</h2><p class="text-xs text-[var(--muted-foreground)]">Only these emails can sign in and see data. You are <strong>${esc(state.role)}</strong>.</p></div>
+            <table class="w-full text-left border-collapse text-xs"><tbody>${state.team.map((m) => `
+              <tr class="border-b border-[var(--card-border)] last:border-0"><td class="py-2 pr-3">${esc(m.email)}</td><td class="py-2 px-3">${esc(m.role)}</td>
+              <td class="py-2 pl-3 text-right">${admin && m.email !== state.user.email ? `<button data-remove-member="${esc(m.email)}" class="px-2 py-0.5 rounded border border-[var(--card-border)] hover:bg-[var(--secondary)]">Remove</button>` : ""}</td></tr>`).join("")}</tbody></table>
+            ${admin ? `<form id="addMemberForm" class="flex flex-wrap items-center gap-2 text-xs">
+              <input id="newMemberEmail" type="email" required placeholder="email@example.com" class="px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--card-border)] min-w-[220px]" />
+              <select id="newMemberRole" class="px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]"><option value="buyer">Media buyer</option><option value="leader">Team leader</option><option value="admin">Admin</option></select>
+              <button class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Add to team</button>
+              <span id="memberMsg" class="text-[var(--muted-foreground)]"></span></form>` : ""}
+          </section>
+        </div>`;
+    }
+
+    let renderSeq = 0;
+    async function render(force = false) {
+      const el = document.getElementById("appContent");
+      const seq = ++renderSeq;
+      const tb = document.getElementById("triageBadge");
+      try {
+        if (state.tab === "targets") { el.innerHTML = renderTargets(); return; }
+        if (state.tab === "triage") {
+          if (force || !state.triage || state.triage.period !== state.period) el.innerHTML = loadingHtml("Loading all clients from Windsor… (first load can take a minute)");
+          const t = await loadTriage(force);
+          if (seq !== renderSeq) return;
+          tb.textContent = t.items.filter((r) => todoState(r) === "open").length || "";
+          el.innerHTML = renderTriage(t);
+          return;
+        }
+        if (!state.client) { el.innerHTML = errorHtml("No clients configured yet."); return; }
+        const ck = state.client + "_" + state.period;
+        if (force || !state.liveCache[ck]) el.innerHTML = loadingHtml("Loading from Windsor…");
+        const d = await loadClient(force);
+        if (seq !== renderSeq) return;
+        document.getElementById("freshness").textContent = `Windsor.ai data • loaded ${new Date(d.fetchedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} (cached up to 1h)`;
+        el.innerHTML = state.tab === "overview" ? renderOverview(d) : renderPlatform(d, state.tab);
+      } catch (e) {
+        if (seq === renderSeq) el.innerHTML = errorHtml(e.message);
+      }
+    }
+
+    // ---------- actions ----------
+    function switchTab(tabId) {
+      state.tab = tabId;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tabId ? "true" : "false"));
+      render();
+    }
+    async function setTodo(list, idx, status) {
+      const r = visibleRows[list][idx];
+      if (!r) return;
+      const clientKey = r.clientKey || state.client;
+      const platform = r.platId || state.tab;
+      const prev = state.todos[r.id];
+      state.todos[r.id] = { ...(prev || {}), item_id: r.id, status, updated_by: state.user.email };
+      render();
+      const { error } = await sb.from("todos").upsert({ item_id: r.id, status, client_key: clientKey, platform, entity: r.entity, action: r.action });
+      if (error) { state.todos[r.id] = prev; alert("Could not save: " + error.message); render(); return; }
+      await loadEvents(); render();
+    }
+    async function saveTarget(i) {
+      const c = state.clients[i];
+      const sales = Number(document.getElementById("ts_" + i).value), roas = Number(document.getElementById("tr_" + i).value);
+      const msg = document.getElementById("targetMsg");
+      const { error } = await sb.from("clients").update({ target_sales: sales, target_roas: roas }).eq("key", c.key);
+      if (error) { msg.textContent = "Could not save: " + error.message; return; }
+      c.targetSales = sales; c.targetRoas = roas; state.liveCache = {}; state.triage = null;
+      msg.textContent = `Saved ${c.name}.`;
+    }
+    function copySummary() {
+      const d = state.liveCache[state.client + "_" + state.period];
+      if (!d) return;
+      const cur = curOf(d);
+      const text = [
+        `📊 *${d.name} — Ads Summary (${state.period.toUpperCase()})*`,
+        `• Sales: ${d.kpis.sales} / ${d.targetSales.toLocaleString()} ${cur} (${d.kpis.pace})`,
+        `• Spend: ${d.kpis.spend} ${cur} | ROAS: ${d.kpis.roas} (Target ${d.targetRoas.toFixed(2)}x)`,
+        `• Purchases: ${d.kpis.purchases} | Avg CPA: ${d.kpis.cpa} ${cur}`,
+        ``, `*Platform Breakdown:*`,
+        ...d.platforms.filter((p) => p.connected && !p.error).map((p) => `- ${p.name}: ${money(p.spend, cur)} → ${money(p.sales, cur)} (${Number(p.roas).toFixed(2)}x) [${p.status}]`),
+      ].join("\n");
+      navigator.clipboard && navigator.clipboard.writeText(text).catch(() => {});
+      const btn = document.getElementById("copySummaryBtn"), orig = btn.textContent;
+      btn.textContent = "✓ Copied for WhatsApp/Slack";
+      setTimeout(() => { btn.textContent = orig; }, 2200);
+    }
+
+    // One delegated click handler for everything rendered into #appContent
+    document.getElementById("appContent").addEventListener("click", async (e) => {
+      const t = e.target.closest("[data-todo],[data-filter],[data-audit],[data-camp],[data-open],[data-goto],[data-save-target],[data-remove-member]");
+      if (!t) return;
+      if (t.dataset.todo) { const [list, i, s] = t.dataset.todo.split(":"); return setTodo(list, Number(i), s); }
+      if (t.dataset.filter) { state.actionFilter = t.dataset.filter; return render(); }
+      if (t.dataset.audit) { state.auditWindow = t.dataset.audit; return render(); }
+      if (t.dataset.camp) { state.selectedCampaign = Number(t.dataset.camp); return render(); }
+      if (t.dataset.goto) return switchTab(t.dataset.goto);
+      if (t.dataset.saveTarget) return saveTarget(Number(t.dataset.saveTarget));
+      if (t.dataset.open) {
+        const r = visibleRows.triage[Number(t.dataset.open)];
+        state.client = r.clientKey; localStorage.setItem("aa_client", r.clientKey);
+        document.getElementById("clientSelect").value = r.clientKey;
+        const d = await loadClient().catch(() => null);
+        const idx = d ? (d.campaignsByPlat[r.platId] || []).findIndex((c) => c.name === r.campName) : 0;
+        state.selectedCampaign = Math.max(0, idx);
+        return switchTab(r.platId);
+      }
+      if (t.dataset.removeMember) {
+        if (!confirm(`Remove ${t.dataset.removeMember} from the team?`)) return;
+        const { error } = await sb.from("team_members").delete().eq("email", t.dataset.removeMember);
+        if (error) return alert(error.message);
+        await loadTeam(); return render();
+      }
+    });
+    document.getElementById("appContent").addEventListener("submit", async (e) => {
+      if (e.target.id !== "addMemberForm") return;
+      e.preventDefault();
+      const email = document.getElementById("newMemberEmail").value.trim().toLowerCase();
+      const role = document.getElementById("newMemberRole").value;
+      const { error } = await sb.from("team_members").upsert({ email, role });
+      if (error) { document.getElementById("memberMsg").textContent = error.message; return; }
+      await loadTeam(); render();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.getElementById("clientSelect").addEventListener("change", (e) => { state.client = e.target.value; localStorage.setItem("aa_client", state.client); state.selectedCampaign = 0; render(); });
+    document.getElementById("periodSelect").addEventListener("change", (e) => { state.period = e.target.value; state.selectedCampaign = 0; render(); });
+    document.getElementById("themeBtn").addEventListener("click", () => document.body.classList.toggle("light"));
+    document.getElementById("copySummaryBtn").addEventListener("click", copySummary);
+    document.getElementById("refreshLiveBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("refreshLiveBtn");
+      btn.textContent = "⏳ Syncing…"; btn.disabled = true;
+      state.liveCache = {}; if (state.tab === "triage") state.triage = null;
+      await render(true);
+      btn.textContent = "🔄 Sync Windsor"; btn.disabled = false;
+    });
+  </script>
+</body>
+</html>
